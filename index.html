@@ -1129,6 +1129,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   const REMOTE = !!REMOTE_MODE;
   const ASSETS = Object.assign({ hero: "assets/logo-hero.png", mark: "assets/logo-mark.png" }, window.SHIGUANG_ASSETS || {});
   const PW_MIN = 8;
+  const PW_RULE_RE = /^[A-Za-z0-9]{8,}$/;
+  const PW_RULE_TEXT = "密碼需為至少 8 位英文或數字";
+  const pwOk = (p) => PW_RULE_RE.test(String(p || ""));
 
   const LEVELS = [
     { id: "nonMember", label: "非會員" },
@@ -1562,7 +1565,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
   function regTimeMessage(sess, level) {
     const at = myOpenAt(sess, level);
-    return "目前不是你的報名時間點" + (at ? "，你的開放時間：" + formatDateTime(at.toISOString()) + "（倒數 " + formatCountdown(at) + "）" : "") + "。";
+    return "目前不是您的報名時間點" + (at ? "，您的開放時間：" + formatDateTime(at.toISOString()) + "（倒數 " + formatCountdown(at) + "）" : "") + "。";
   }
 
   function stageLabel(stage) {
@@ -1837,7 +1840,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function profilePhotoHtml(u) {
     const has = !!u.photo;
     return '<div class="card photo-card" id="profile-photo-card"><h3>擺攤照／物品照</h3>' +
-      (has ? '<div class="photo-preview big">' + photoThumbHtml(u, "lg") + "</div>" : '<div class="member-notice" id="photo-missing">你還沒有上傳擺攤照／物品照，請上傳 1 張照片，方便主辦方認識你的攤位。</div>') +
+      (has ? '<div class="photo-preview big">' + photoThumbHtml(u, "lg") + "</div>" : '<div class="member-notice" id="photo-missing">您還沒有上傳擺攤照／物品照，請上傳 1 張照片，方便主辦方認識您的攤位。</div>') +
       '<label class="f" for="profile-photo">' + (has ? "更換照片（最多 1 張）" : "上傳照片（最多 1 張）") + "</label>" +
       '<input id="profile-photo" type="file" accept="image/*" data-photo-input="profile">' +
       '<p class="hint">' + escapeHtml(PHOTO_HELP) + "</p>" +
@@ -1883,7 +1886,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return state.registrations.some((r) => r.vendorId === userId && r.id !== exceptRegId && (regFlow(r) === "accepted" || regPaid(r)));
   }
   function groupFriendError(friend, friendRegId) {
-    if (groupEverAttended(friend.id, friendRegId)) return "你先前已有錄取或繳費的報名，不符合「新朋友」揪團資格。";
+    if (groupEverAttended(friend.id, friendRegId)) return "您先前已有錄取或繳費的報名，不符合「新朋友」揪團資格。";
     if (groupPairsAll().some((p) => p.friendId === friend.id && p.status !== "cancelled")) return "每個新帳號只能使用一次揪團價。";
     return "";
   }
@@ -1922,10 +1925,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
   function groupNotice(sess, u, r, kind, priceKind, bd, stamp) {
     if (kind === "active") return { type: "group-price", key: "grp-on:" + r.id + ":" + stamp, title: sess.title + "：揪團價已套用",
-      body: "你和揪團夥伴都已錄取，攤位費以揪團價計算，應繳 " + money(bd.total) + "（" + priceKind + "）。若任一方取消、未錄取或逾期未繳，會回復原本價格。",
+      body: "您和揪團夥伴都已錄取，攤位費以揪團價計算，應繳 " + money(bd.total) + "（" + priceKind + "）。若任一方取消、未錄取或逾期未繳，會回復原本價格。",
       audience: { kind: "user", userId: u.id }, sessionId: sess.id };
     return { type: "group-price", key: "grp-off:" + r.id + ":" + stamp, title: sess.title + "：揪團價已取消，回復" + priceKind,
-      body: "揪團的另一方未錄取、取消或逾期未繳（或主辦方取消揪團），你的攤位費已回復" + priceKind + "，應繳 " + money(bd.total) + "。",
+      body: "揪團的另一方未錄取、取消或逾期未繳（或主辦方取消揪團），您的攤位費已回復" + priceKind + "，應繳 " + money(bd.total) + "。",
       audience: { kind: "user", userId: u.id }, sessionId: sess.id };
   }
   let groupBusy = false;
@@ -2046,7 +2049,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (mine.length) {
       body += mine.map((p) => {
         const st = REMOTE && p.state ? p.state : groupPairState(p);
-        const role = p.friendId === u.id ? "你是受邀的新朋友，邀請人：" : "你邀請的新朋友：";
+        const role = p.friendId === u.id ? "您是受邀的新朋友，邀請人：" : "您邀請的新朋友：";
         return '<div class="grp-line">' + role + "<b>" + escapeHtml(partnerText(p, u.id)) + "</b> · " + escapeHtml(GROUP_STATE_LABEL[st] || st) + "</div>";
       }).join("");
     }
@@ -2064,11 +2067,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<div class="actions"><button class="btn sm primary" type="submit">' + (reg.inviteCode ? "更新邀請碼" : "套用邀請碼") + "</button>" +
         (reg.inviteCode ? '<button class="btn sm soft" type="button" data-action="clear-invite" data-id="' + reg.id + '">清除邀請碼</button>' : "") + "</div></form>";
     }
-    const share = u.memberNo ? '<div class="grp-share mt" id="my-invite-code">你的邀請碼：<b>' + escapeHtml(u.memberNo) + "</b>（你的會員編號）。把這個邀請碼給還沒參加過拾光的新朋友，請對方報名同一檔時填寫。" +
-      (level === "nonMember" ? "揪團成功時你們兩位都以揪團價 " + money(groupDaily()) + "／天計。" : "新朋友可用揪團價 " + money(groupDaily()) + "／天；會員本人維持會員價。") +
+    const share = u.memberNo ? '<div class="grp-share mt" id="my-invite-code">您的邀請碼：<b>' + escapeHtml(u.memberNo) + "</b>（您的會員編號）。把這個邀請碼給還沒參加過拾光的新朋友，請對方報名同一檔時填寫。" +
+      (level === "nonMember" ? "揪團成功時您二位都以揪團價 " + money(groupDaily()) + "／天計。" : "新朋友可用揪團價 " + money(groupDaily()) + "／天；會員本人維持會員價。") +
       "<br><b>想兩人同享揪團價，請在繳費前完成填寫；邀請人若已繳費恕不退差額，新朋友仍享揪團價。</b>" +
       '<div class="actions mt"><button type="button" class="btn sm primary" id="share-invite-btn" data-action="share-invite" data-code="' + escapeHtml(u.memberNo) + '">分享邀請碼</button></div></div>' : "";
-    const paidBeforeNote = mine.some((p) => p.inviterId === u.id && inviterPaidBeforeList(p)) ? '<div class="grp-line" id="inviter-paid-before">你在揪團配對前已完成繳費，已繳金額維持不變（不退差額）；新朋友仍可享揪團價。</div>' : "";
+    const paidBeforeNote = mine.some((p) => p.inviterId === u.id && inviterPaidBeforeList(p)) ? '<div class="grp-line" id="inviter-paid-before">您在揪團配對前已完成繳費，已繳金額維持不變（不退差額）；新朋友仍可享揪團價。</div>' : "";
     if (!body && !form && !share) return "";
     return '<div class="card grp-card" id="group-card"><h3>揪團價（邀新朋友）</h3>' + body + paidBeforeNote + form + share + "</div>";
   }
@@ -2088,7 +2091,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (isAdmin || !vendor) return "";
     if (existing && existing.inviteCode) return "";
     if (groupEverAttended(vendor.id, existing && existing.id)) return "";
-    return '<label class="f" for="reg-invite">揪團邀請碼（選填，邀請你的朋友的會員編號）</label>' +
+    return '<label class="f" for="reg-invite">揪團邀請碼（選填，邀請您的朋友的會員編號）</label>' +
       '<input id="reg-invite" name="inviteCode" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="例如 SG-0002">' +
       '<p class="hint">沒參加過拾光的新朋友，和邀請人報名同一檔並填對方的會員編號，雙方錄取後可用揪團價。</p>' +
       '<p class="hint" id="reg-invite-paid-note"><b>想兩人同享揪團價，請在繳費前完成填寫；邀請人若已繳費恕不退差額，新朋友仍享揪團價。</b></p>';
@@ -2887,7 +2890,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 
     return '<div class="shell">' + protoBar() +
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
-      "<h1 class=\"greet\">你好，" + escapeHtml(u.name) + "</h1>" +
+      "<h1 class=\"greet\">您好，" + escapeHtml(u.name) + "</h1>" +
       '<p class="lead">' + (u.stallName ? escapeHtml(u.stallName) + " · " : "") + "每檔獨立報名，查看費用與繳費狀態</p>" +
       (effectiveLevel(u) === "nonMember" && (u.level || "nonMember") === "nonMember"
         ? '<section class="member-card" aria-label="會員資訊" id="vendor-member-card-plain">' +
@@ -2954,7 +2957,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<label class="f" for="district">您是在哪一區的居民?(例如:台南市歸仁區)</label>' +
         '<input id="district" name="district" type="text" value="' + escapeHtml(u.district || "") + '" placeholder="例如:台南市歸仁區">' +
         '<label class="f" for="lineName">LINE@名稱</label>' +
-        '<input id="lineName" name="lineName" type="text" value="' + escapeHtml(u.lineName || "") + '" placeholder="你的 LINE 顯示名稱">' +
+        '<input id="lineName" name="lineName" type="text" value="' + escapeHtml(u.lineName || "") + '" placeholder="您的 LINE 顯示名稱">' +
         '<label class="f" for="sellDesc">簡單撰寫賣什麼</label>' +
         '<textarea id="sellDesc" name="sellDesc" rows="3" placeholder="例如：二手衣物、老件雜貨">' + escapeHtml(u.sellDesc || "") + "</textarea>" +
         '<label class="f" for="profile-email">信箱</label>' +
@@ -3136,7 +3139,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<label class="f" for="v-email">信箱（登入帳號）</label>' +
         '<input id="v-email" name="email" type="email" required placeholder="vendor@example.com" value="' + dv("email") + '">' +
         '<label class="f" for="v-password">初始密碼</label>' +
-        '<input id="v-password" name="password" type="text"' + (REMOTE ? ' minlength="8" placeholder="至少 8 碼"' : ' required') + ' value="' + (REMOTE ? "" : dv("password", DEMO_PASSWORD)) + '">' + (REMOTE ? '<p class="hint">密碼送到伺服器後只保存雜湊。留空會產生隨機密碼，之後可按「重設密碼」取得臨時密碼。</p>' : "") +
+        '<input id="v-password" name="password" type="text"' + (REMOTE ? ' minlength="8" placeholder="至少 8 位英文或數字（留空則自動產生）" pattern="[A-Za-z0-9]{8,}" title="密碼需為至少 8 位英文或數字"' : ' required') + ' value="' + (REMOTE ? "" : dv("password", DEMO_PASSWORD)) + '">' + (REMOTE ? '<p class="hint">密碼送到伺服器後只保存雜湊。留空會產生隨機密碼，之後可按「重設密碼」取得臨時密碼。</p>' : "") +
         '<label class="f" for="v-name">稱呼</label>' +
         '<input id="v-name" name="name" type="text" required maxlength="8" placeholder="範例攤商G" value="' + dv("name") + '"><p class="hint">最多 8 個字。</p>' +
         '<label class="f" for="v-stall">攤位名稱</label>' +
@@ -3770,7 +3773,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
             addNotice({
               type: "pay-reminder", key: "pay:" + r.id + ":" + sess.payDeadline,
               title: sess.title + "：繳費提醒",
-              body: "你的報名已錄取，請於 " + ymdText(sess.payDeadline) + " 前完成繳費，應繳 " + money(r.amount) + "（" + priceKindOf(r) + "）。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+              body: "您的報名已錄取，請於 " + ymdText(sess.payDeadline) + " 前完成繳費，應繳 " + money(r.amount) + "（" + priceKindOf(r) + "）。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
               audience: { kind: "user", userId: r.vendorId }, sessionId: sess.id,
             });
           });
@@ -3785,7 +3788,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       addNotice({
         type: "member-expiry", key: "exp:" + u.id + ":" + u.memberEnd + ":" + bucket,
         title: "會員到期提醒（到期前 " + bucket + " 天）",
-        body: "你的" + levelLabel(u.level) + "資格將於 " + ymdText(u.memberEnd) + " 到期。如要繼續，可到「我的資料」按「申請續約」。",
+        body: "您的" + levelLabel(u.level) + "資格將於 " + ymdText(u.memberEnd) + " 到期。如要繼續，可到「我的資料」按「申請續約」。",
         audience: { kind: "user", userId: u.id },
       });
     });
@@ -3821,7 +3824,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return {
       type: reminder ? "member-fee-reminder" : "member-fee", key: (reminder ? "mfee-remind:" : "mfee:") + f.id,
       title: reminder ? "會員費繳費提醒" : "會員費繳費通知",
-      body: (reminder ? "提醒你，" : "") + "你的" + (f.kind === "renewal" ? "會員續約年費" : "會員年費") + "應繳 " + money(f.amount) + "，請於 " + ymdText(f.deadline) + " 前完成繳費。" + bankText() +
+      body: (reminder ? "提醒您，" : "") + "您的" + (f.kind === "renewal" ? "會員續約年費" : "會員年費") + "應繳 " + money(f.amount) + "，請於 " + ymdText(f.deadline) + " 前完成繳費。" + bankText() +
         "匯款後請到「我的資料」回報帳號後五碼與匯款日期，主辦方核對後會改為「已核實」。",
       audience: { kind: "user", userId: u.id },
     };
@@ -3864,7 +3867,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     u.memberEnd = rn.newEnd;
     f.extended = true;
     recomputeUnpaidForVendor(u.id);
-    addNotice({ type: "renewal", key: "renew-ext:" + rn.id, title: "會員續約已完成", body: "你的" + levelLabel(u.level) + "資格已續約，新的截止日為 " + ymdText(u.memberEnd) + "。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
+    addNotice({ type: "renewal", key: "renew-ext:" + rn.id, title: "會員續約已完成", body: "您的" + levelLabel(u.level) + "資格已續約，新的截止日為 " + ymdText(u.memberEnd) + "。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
     return true;
   }
   /** 示範模式：會員費繳費提醒（期限前 3 天內）。 */
@@ -3970,17 +3973,17 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (flow === "accepted" && prev === "waitlist") {
         addNotice({
           type: "waitlist", title: sess.title + "：候補錄取通知",
-          body: "有名額釋出，你已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+          body: "有名額釋出，您已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "accepted") {
         addNotice({
           type: "reg-result", title: sess.title + "：已錄取",
-          body: "你的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+          body: "您的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "waitlist") {
-        addNotice({ type: "reg-result", title: sess.title + "：目前列為候補", body: "目前名額已滿，你的報名列為候補。有名額釋出時會再通知你。", audience: { kind: "user", userId: u.id }, sessionId: sess.id });
+        addNotice({ type: "reg-result", title: sess.title + "：目前列為候補", body: "目前名額已滿，您的報名列為候補。有名額釋出時會再通知您。", audience: { kind: "user", userId: u.id }, sessionId: sess.id });
       } else if (flow === "rejected") {
         addNotice({ type: "reg-result", title: sess.title + "：未錄取", body: "很抱歉，這一檔未能錄取。歡迎報名其他場次。", audience: { kind: "user", userId: u.id }, sessionId: sess.id });
       }
@@ -4081,7 +4084,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       : "";
     const msg = {
       pending: "已收到報名，等待主辦方審核。結果會出現在「通知」。",
-      waitlist: "目前名額已滿，你在候補名單。有名額釋出、改為錄取時會通知你。",
+      waitlist: "目前名額已滿，您在候補名單。有名額釋出、改為錄取時會通知您。",
       rejected: "這一檔未錄取。如場次仍開放，可重新報名。",
       cancelled: "這一檔報名已取消。如場次仍開放，可重新報名。",
     }[f];
@@ -4144,7 +4147,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<div class="shell plain">' + protoBar() +
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       ' <h1 class="greet">請確認個資同意書</h1>' +
-      '<p class="lead">' + escapeHtml((u && (u.realName || u.name)) || "") + '，你好。這個帳號還沒有個人資料同意紀錄，請閱讀後勾選同意，並選擇活動影像是否可用於宣傳。只需要確認這一次。</p>' +
+      '<p class="lead">' + escapeHtml((u && (u.realName || u.name)) || "") + '，您好。這個帳號還沒有個人資料同意紀錄，請閱讀後勾選同意，並選擇活動影像是否可用於宣傳。只需要確認這一次。</p>' +
       '<div class="card" id="consent-gate-doc"><h3>個人資料蒐集、處理及利用同意書</h3><div class="doc-panel consent-full" id="doc-privacy-gate"><div class="doc-text">' + docBodyHtml(docText("privacy")) + "</div></div></div>" +
       '<form data-action="give-consent" id="consent-form" class="card">' +
         '<div class="consent"><label><input type="checkbox" name="privacy" id="gate-privacy"> ' + PRIVACY_CHECKBOX_LABEL + "</label></div>" +
@@ -4179,11 +4182,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<label class="f" for="su-phone">電話</label><input id="su-phone" name="phone" type="tel" required placeholder="例如 0912-000-000" value="' + dv("phone") + '">' +
         '<label class="f" for="su-email">Email（登入帳號）</label><input id="su-email" name="email" type="email" required placeholder="you@example.com" value="' + dv("email") + '">' +
         '<p class="hint">Email 是登入帳號，註冊後不能自行更改。</p>' +
-        '<label class="f" for="su-password">密碼（至少 8 碼）</label><input id="su-password" name="password" type="password" required minlength="8" autocomplete="new-password">' +
+        '<label class="f" for="su-password">密碼（至少 8 位英文或數字）</label><input id="su-password" name="password" type="password" required minlength="8" pattern="[A-Za-z0-9]{8,}" title="密碼需為至少 8 位英文或數字" placeholder="至少 8 位英文或數字" autocomplete="new-password"><p class="hint">密碼需為至少 8 位英文或數字。</p>' +
         '<label class="f" for="su-password2">確認密碼</label><input id="su-password2" name="password2" type="password" required minlength="8" autocomplete="new-password">' +
         signupPhotoHtml() +
         '<label class="f" for="su-district">居住區</label><input id="su-district" name="district" type="text" placeholder="例如:台南市歸仁區" value="' + dv("district") + '">' +
-        '<label class="f" for="su-lineName">LINE@名稱</label><input id="su-lineName" name="lineName" type="text" placeholder="你的 LINE 顯示名稱" value="' + dv("lineName") + '">' +
+        '<label class="f" for="su-lineName">LINE@名稱</label><input id="su-lineName" name="lineName" type="text" placeholder="您的 LINE 顯示名稱" value="' + dv("lineName") + '">' +
         '<label class="f" for="su-sellDesc">簡單撰寫賣什麼</label><textarea id="su-sellDesc" name="sellDesc" rows="3" placeholder="例如：二手衣物、老件雜貨">' + dv("sellDesc") + "</textarea>" +
         '<div class="consents">' +
           '<div class="consent">' +
@@ -4231,7 +4234,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         topbar('<button type="button" class="linkish" data-action="go" data-to="login">回登入</button>') +
         ' <h1 class="greet">忘記密碼</h1>' +
         '<p class="lead">輸入註冊時的 Email，我們會寄出重設密碼的連結（30 分鐘內有效，只能用一次）。</p>' +
-        '<div class="member-notice">請一併檢查垃圾郵件。若沒有收到信件，或帳號還沒通過審核，請聯絡官方 LINE@ ' + escapeHtml(sys().lineId) + "，主辦方也可以在後台幫你重設一組臨時密碼。</div>" +
+        '<div class="member-notice">請一併檢查垃圾郵件。若沒有收到信件，或帳號還沒通過審核，請聯絡官方 LINE@ ' + escapeHtml(sys().lineId) + "，主辦方也可以在後台幫您重設一組臨時密碼。</div>" +
         '<form data-action="forgot">' +
           '<label class="f" for="fg-email">Email</label><input id="fg-email" name="email" type="email" required value="' + escapeHtml((view.draft || {}).email || "") + '">' +
           err +
@@ -4244,7 +4247,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       topbar('<button type="button" class="linkish" data-action="go" data-to="login">回登入</button>') +
       ' <h1 class="greet">忘記密碼</h1>' +
       '<p class="lead">輸入註冊時的 Email。</p>' +
-      '<div class="member-notice">雛形不會寄信。正式版會寄出重設密碼連結到你的信箱；示範時按下一步，直接在下一頁設定新密碼（只存在這個瀏覽器）。</div>' +
+      '<div class="member-notice">雛形不會寄信。正式版會寄出重設密碼連結到您的信箱；示範時按下一步，直接在下一頁設定新密碼（只存在這個瀏覽器）。</div>' +
       '<form data-action="forgot">' +
         '<label class="f" for="fg-email">Email</label><input id="fg-email" name="email" type="email" required value="' + escapeHtml((view.draft || {}).email || "") + '">' +
         err +
@@ -4266,9 +4269,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       }
       return '<div class="shell plain">' + protoBar() + back +
         ' <h1 class="greet">設定新密碼</h1>' +
-        '<p class="lead">請輸入至少 8 碼的新密碼，並再輸入一次確認。</p>' +
+        '<p class="lead">新密碼需為至少 8 位英文或數字，請輸入後再輸入一次確認。</p>' +
         '<form data-action="reset-password" data-token="' + escapeHtml(view.params.token || "") + '">' +
-          '<label class="f" for="rp-1">新密碼（至少 8 碼）</label><input id="rp-1" name="password" type="password" required minlength="8" autocomplete="new-password">' +
+          '<label class="f" for="rp-1">新密碼（至少 8 位英文或數字）</label><input id="rp-1" name="password" type="password" required minlength="8" pattern="[A-Za-z0-9]{8,}" title="密碼需為至少 8 位英文或數字" placeholder="至少 8 位英文或數字" autocomplete="new-password">' +
           '<label class="f" for="rp-2">確認新密碼</label><input id="rp-2" name="password2" type="password" required minlength="8" autocomplete="new-password">' +
           err +
           '<button class="btn primary block mt" type="submit">儲存新密碼</button>' +
@@ -4280,7 +4283,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       ' <h1 class="greet">設定新密碼</h1>' +
       '<p class="lead">帳號：' + escapeHtml(view.params.email || "") + '<br>雛形示範：沒有寄信，新密碼只存在這個瀏覽器。</p>' +
       '<form data-action="reset-password" data-email="' + escapeHtml(view.params.email || "") + '">' +
-        '<label class="f" for="rp-1">新密碼（至少 8 碼）</label><input id="rp-1" name="password" type="password" required minlength="8" autocomplete="new-password">' +
+        '<label class="f" for="rp-1">新密碼（至少 8 位英文或數字）</label><input id="rp-1" name="password" type="password" required minlength="8" pattern="[A-Za-z0-9]{8,}" title="密碼需為至少 8 位英文或數字" placeholder="至少 8 位英文或數字" autocomplete="new-password">' +
         '<label class="f" for="rp-2">確認新密碼</label><input id="rp-2" name="password2" type="password" required minlength="8" autocomplete="new-password">' +
         err +
         '<button class="btn primary block mt" type="submit">儲存新密碼</button>' +
@@ -4309,7 +4312,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<div class="shell">' + protoBar() +
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       ' <h1 class="greet">通知中心</h1>' +
-      '<p class="lead">公告、報名、繳費與到期提醒都在這裡。主辦方發送的通知若有勾選寄信，也會寄到你的 Email。標「範例」的是示範資料。</p>' +
+      '<p class="lead">公告、報名、繳費與到期提醒都在這裡。主辦方發送的通知若有勾選寄信，也會寄到您的 Email。標「範例」的是示範資料。</p>' +
       '<div class="rowh" style="margin-top:0"><h2>未讀 ' + unread + " 則</h2>" +
         (unread ? '<button type="button" class="btn sm soft" data-action="mark-all-read">全部標示已讀</button>' : "") + "</div>" +
       '<div class="notice-list">' + (list.map((n) => noticeCardHtml(n, u)).join("") || '<div class="empty">目前沒有通知</div>') + "</div>" +
@@ -4630,10 +4633,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     data.notifications = [
       N({ type: "announcement", title: "範例：歡迎使用拾光舊物市集報名系統", body: "這是範例公告。之後的場次開放、報名結果與繳費提醒都會出現在「通知」。站內通知不會另外寄 LINE 或電子郵件。", createdAt: "2026-12-01T10:00:00+08:00", audience: { kind: "all" } }),
       N({ type: "rain", title: "範例：雨天備案說明", body: "這是範例的雨天及活動異動通知。若遇雨，室外攤位改到騎樓區，請依現場工作人員指示。", createdAt: "2026-12-02T18:00:00+08:00", audience: { kind: "all" } }),
-      N({ type: "points-expiry", title: "範例：點數到期提醒", body: "這是範例。你有部分點數即將到期，詳細內容請洽主辦方官方 LINE@ 查詢。", createdAt: "2026-12-03T12:00:00+08:00", audience: { kind: "levels", levels: ["vip", "member"] } }),
-      N({ type: "reg-success", title: "範例：冬日舊物市集報名成功", body: "已收到你的報名，狀態為「已報名待審核」。主辦方審核後會再通知錄取結果。", createdAt: "2026-12-02T14:30:00+08:00", audience: { kind: "user", userId: "v-b" }, createdBy: "系統（自動）" }),
-      N({ type: "reg-result", title: "範例：冬日舊物市集已錄取", body: "你的報名已錄取，請於 2026/12/7 前完成繳費。匯款資訊：玉山銀行（銀行代碼 808）帳號 1137979204655。", createdAt: "2026-12-03T10:00:00+08:00", audience: { kind: "user", userId: "v-b" }, createdBy: "系統（自動）" }),
-      N({ type: "reg-success", title: "範例：早春戶外舊物市集報名成功", body: "已收到你的報名，狀態為「已報名待審核」。", createdAt: "2026-12-02T11:40:00+08:00", audience: { kind: "user", userId: "v-e" }, createdBy: "系統（自動）" }),
+      N({ type: "points-expiry", title: "範例：點數到期提醒", body: "這是範例。您有部分點數即將到期，詳細內容請洽主辦方官方 LINE@ 查詢。", createdAt: "2026-12-03T12:00:00+08:00", audience: { kind: "levels", levels: ["vip", "member"] } }),
+      N({ type: "reg-success", title: "範例：冬日舊物市集報名成功", body: "已收到您的報名，狀態為「已報名待審核」。主辦方審核後會再通知錄取結果。", createdAt: "2026-12-02T14:30:00+08:00", audience: { kind: "user", userId: "v-b" }, createdBy: "系統（自動）" }),
+      N({ type: "reg-result", title: "範例：冬日舊物市集已錄取", body: "您的報名已錄取，請於 2026/12/7 前完成繳費。匯款資訊：玉山銀行（銀行代碼 808）帳號 1137979204655。", createdAt: "2026-12-03T10:00:00+08:00", audience: { kind: "user", userId: "v-b" }, createdBy: "系統（自動）" }),
+      N({ type: "reg-success", title: "範例：早春戶外舊物市集報名成功", body: "已收到您的報名，狀態為「已報名待審核」。", createdAt: "2026-12-02T11:40:00+08:00", audience: { kind: "user", userId: "v-e" }, createdBy: "系統（自動）" }),
     ];
     data.noticeSeq = seq;
     data.noticeReads = {};
@@ -4978,7 +4981,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<form data-action="change-password" class="card mt" id="change-password-form">' +
       "<h3>變更密碼</h3>" +
       '<label class="f" for="cp-old">目前密碼</label><input id="cp-old" name="oldPassword" type="password" required autocomplete="current-password">' +
-      '<label class="f" for="cp-new">新密碼（至少 8 碼）</label><input id="cp-new" name="newPassword" type="password" required minlength="8" autocomplete="new-password">' +
+      '<label class="f" for="cp-new">新密碼（至少 8 位英文或數字）</label><input id="cp-new" name="newPassword" type="password" required minlength="8" pattern="[A-Za-z0-9]{8,}" title="密碼需為至少 8 位英文或數字" placeholder="至少 8 位英文或數字" autocomplete="new-password">' +
       '<label class="f" for="cp-new2">確認新密碼</label><input id="cp-new2" name="newPassword2" type="password" required minlength="8" autocomplete="new-password">' +
       '<button class="btn primary block mt" type="submit">更新密碼</button>' +
     "</form>";
@@ -5209,7 +5212,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (resubmit && !isAdmin) {
         existing.flow = "pending";
         existing.submittedAt = stamp;
-        const rn = addNotice({ type: "reg-success", title: sess.title + "：報名成功", body: "已收到你重新送出的報名，狀態為「已報名待審核」。主辦方審核後會再通知錄取結果。", audience: { kind: "user", userId: vendor.id }, sessionId: sess.id });
+        const rn = addNotice({ type: "reg-success", title: sess.title + "：報名成功", body: "已收到您重新送出的報名，狀態為「已報名待審核」。主辦方審核後會再通知錄取結果。", audience: { kind: "user", userId: vendor.id }, sessionId: sess.id });
         if (!REMOTE && rn) deliverAutoNotices([rn]);
       }
       const codeIn0 = form.querySelector('[name="inviteCode"]');
@@ -5242,7 +5245,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     state.registrations.push(reg);
     addNotice({
       type: "reg-success", title: sess.title + "：報名成功",
-      body: "已收到你的報名（" + formatRange(sess.start, sess.end) + "），狀態為「已報名待審核」，預估應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）。主辦方審核後會再通知錄取結果；錄取後才需要繳費。",
+      body: "已收到您的報名（" + formatRange(sess.start, sess.end) + "），狀態為「已報名待審核」，預估應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）。主辦方審核後會再通知錄取結果；錄取後才需要繳費。",
       audience: { kind: "user", userId: vendor.id }, sessionId: sess.id,
     });
     if (!REMOTE) deliverAutoNotices(state.notifications.slice(-1).filter((n) => n.type === "reg-success" && n.audience.userId === vendor.id));
@@ -5305,6 +5308,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       const email = (data.email || "").toLowerCase();
       const cvLenErr = nameLenError("name", data.name) || nameLenError("stallName", data.stallName);
       if (cvLenErr) { view.error = cvLenErr; view.draft = data; render(); return; }
+      if (data.password && !pwOk(data.password)) { view.error = "初始" + PW_RULE_TEXT + "。"; view.draft = data; render(); return; }
       if (state.users.some((u) => u.email.toLowerCase() === email)) {
         view.error = "這個信箱已經有人使用。";
         view.draft = data;
@@ -5387,7 +5391,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (blockedBtn && form.getAttribute("data-admin") !== "1") {
         const bs = sessionById(form.getAttribute("data-session"));
         const meB = currentUser();
-        const msg = bs && meB ? regTimeMessage(bs, effectiveLevel(meB)) : "目前不是你的報名時間點。";
+        const msg = bs && meB ? regTimeMessage(bs, effectiveLevel(meB)) : "目前不是您的報名時間點。";
         view.error = msg;
         render();
         toast(msg);
@@ -5422,7 +5426,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       else if (!d.phone) err = "請填寫電話。";
       else if (!email || email.indexOf("@") < 1) err = "請填寫正確的 Email。";
       else if (!REMOTE && state.users.some((u) => u.email.toLowerCase() === email)) err = "這個 Email 已經註冊過。忘記密碼可以回登入頁按「忘記密碼」。";
-      else if ((d.password || "").length < PW_MIN) err = "密碼至少 8 碼。";
+      else if (!pwOk(d.password)) err = PW_RULE_TEXT + "。";
       else if (d.password !== d.password2) err = "兩次輸入的密碼不一致。";
       else if (!signupPhoto) err = "請上傳 1 張「擺攤照／物品照」。";
       else if (!d.privacy) err = "請勾選「" + PRIVACY_CHECKBOX_LABEL + "」。";
@@ -5494,7 +5498,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     }
 
     if (action === "reset-password" && REMOTE) {
-      if ((data.password || "").length < PW_MIN) { view.error = "新密碼至少 8 碼。"; render(); return; }
+      if (!pwOk(data.password)) { view.error = "新" + PW_RULE_TEXT + "。"; render(); return; }
       if (data.password !== data.password2) { view.error = "兩次輸入的新密碼不一致。"; render(); return; }
       const token = form.getAttribute("data-token") || (view.params && view.params.token) || "";
       const btn = form.querySelector('button[type="submit"]');
@@ -5514,7 +5518,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       const email = form.getAttribute("data-email") || "";
       const u = state.users.find((x) => x.email.toLowerCase() === email.toLowerCase());
       if (!u) { go("forgot"); return; }
-      if ((data.password || "").length < PW_MIN) { view.error = "新密碼至少 8 碼。"; render(); return; }
+      if (!pwOk(data.password)) { view.error = "新" + PW_RULE_TEXT + "。"; render(); return; }
       if (data.password !== data.password2) { view.error = "兩次輸入的新密碼不一致。"; render(); return; }
       u.password = data.password;
       persist();
@@ -5690,7 +5694,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     }
 
     if (action === "change-password") {
-      if ((data.newPassword || "").length < PW_MIN) { toast("新密碼至少 8 碼"); return; }
+      if (!pwOk(data.newPassword)) { toast("新" + PW_RULE_TEXT); return; }
       if (data.newPassword !== data.newPassword2) { toast("兩次輸入的新密碼不一致"); return; }
       remoteCall({ action: "changePassword", token: remote.token, oldPassword: data.oldPassword, newPassword: data.newPassword })
         .then((res) => { toast(res && res.ok ? "密碼已更新" : (res && res.error) || "更新失敗"); if (res && res.ok) form.reset(); })
@@ -5749,7 +5753,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function returnRegReportLocal(reg) {
     const sess = sessionById(reg.sessionId) || {};
     Object.assign(reg, { reportLast5: "", reportDate: "", reportedAt: "", reportNote: "回報資料不符，請重新回報" });
-    addNotice({ type: "pay-reminder", title: (sess.title || "報名") + "：匯款資料需要重新確認", body: "你回報的攤位費匯款資料主辦方無法核對，請到這一檔的「查看明細」重新回報匯款帳號後五碼與匯款日期，或聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: reg.vendorId }, sessionId: reg.sessionId, createdBy: sys().adminName });
+    addNotice({ type: "pay-reminder", title: (sess.title || "報名") + "：匯款資料需要重新確認", body: "您回報的攤位費匯款資料主辦方無法核對，請到這一檔的「查看明細」重新回報匯款帳號後五碼與匯款日期，或聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: reg.vendorId }, sessionId: reg.sessionId, createdBy: sys().adminName });
   }
 
   $app.addEventListener("click", (ev) => {
@@ -5818,7 +5822,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (action === "reset") {
       ev.preventDefault();
       if (REMOTE) return;
-      if (!confirm("要重設所有示範資料嗎？你在這個瀏覽器裡做的修改會被清掉。")) return;
+      if (!confirm("要重設所有示範資料嗎？您在這個瀏覽器裡做的修改會被清掉。")) return;
       state = seed();
       persist();
       toast("已恢復示範資料");
@@ -5935,12 +5939,12 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         Object.assign(f, { status: "verified", verifiedAt: stamp, verifiedBy: sys().adminName, updatedAt: stamp });
         let ext = false;
         if (f.kind === "renewal") ext = tryExtendRenewal(f.renewalId);
-        else addNotice({ type: "member-fee", key: "mfee-ok:" + f.id, title: "會員費已核實", body: "已收到你的會員年費 " + money(f.amount) + "，謝謝！", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
+        else addNotice({ type: "member-fee", key: "mfee-ok:" + f.id, title: "會員費已核實", body: "已收到您的會員年費 " + money(f.amount) + "，謝謝！", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
         toast(ext ? "已核實，續約截止日已延長一年" : "已核實");
       } else if (decision === "return") {
         if (f.status !== "reported") return;
         Object.assign(f, { status: "unpaid", note: "回報資料不符，請重新回報", updatedAt: stamp });
-        addNotice({ type: "member-fee", title: "會員費匯款資料需要重新確認", body: "你回報的會員費匯款資料主辦方無法核對，請到「我的資料」重新回報，或聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
+        addNotice({ type: "member-fee", title: "會員費匯款資料需要重新確認", body: "您回報的會員費匯款資料主辦方無法核對，請到「我的資料」重新回報，或聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
         toast("已退回，請攤商重新回報");
       } else {
         if (f.status === "verified") return;
@@ -6057,7 +6061,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         u.status = "approved";
         if (!u.memberNo) u.memberNo = nextMemberNo();
         memberFeeAfterUserChange(before, u);
-        addNotice({ type: "announcement", title: "註冊審核通過", body: "歡迎加入拾光舊物市集！你的會員編號是 " + u.memberNo + "。可以到「我的資料」補上攤位名稱。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
+        addNotice({ type: "announcement", title: "註冊審核通過", body: "歡迎加入拾光舊物市集！您的會員編號是 " + u.memberNo + "。可以到「我的資料」補上攤位名稱。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
         toast("已核准 " + u.name + "，會員編號 " + u.memberNo);
       } else {
         u.status = "rejected";
@@ -6092,14 +6096,14 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           if (!(state.memberFees || []).some((f) => f.renewalId === rn.id && f.status !== "cancelled")) createMemberFee(u.id, "renewal", rn.id);
           if (tryExtendRenewal(rn.id)) toast(u.name + " 續約至 " + ymdText(u.memberEnd));
           else {
-            addNotice({ type: "renewal", title: "會員續約申請已核准", body: "你的續約申請已核准。會員費核實後，截止日會延長一年。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
+            addNotice({ type: "renewal", title: "會員續約申請已核准", body: "您的續約申請已核准。會員費核實後，截止日會延長一年。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
             toast("已核准續約；會員費核實後才會延長截止日");
           }
         } else toast("已核准續約；會員費核實後才會延長截止日");
       } else {
         rn.status = "rejected";
         if (!REMOTE) (state.memberFees || []).forEach((f) => { if (f.renewalId === rn.id && feeOpen(f)) { f.status = "cancelled"; f.note = "續約申請未通過"; } });
-        addNotice({ type: "renewal", title: "會員續約申請未通過", body: "你的續約申請這次未通過，如有疑問請聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
+        addNotice({ type: "renewal", title: "會員續約申請未通過", body: "您的續約申請這次未通過，如有疑問請聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
         toast("已退回續約申請");
       }
       persist();
