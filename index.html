@@ -1090,6 +1090,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 .raffle-day { margin-top: 6px; } .raffle-day .mini-label { font-size: 14px; margin-top: 4px; } .raffle-days { display: inline-flex; flex-direction: column; gap: 2px; vertical-align: top; } .raffle-blank { color: var(--mute); } #raffle-title { font-weight: 700; }
 .who .sub.raffle-line { white-space: normal; overflow: visible; text-overflow: clip; } .raffle-day-line { display: block; }
 
+/* t56u */
+.btn.is-blocked, .btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.reg-block-hint { color: #9a3b2e; background: #f8e9e4; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.reg-report-line { margin-top: 6px; }
+
   </style>
 </head>
 <body>
@@ -1170,6 +1175,32 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   let toastTimer = 0;
 
   const levelLabel = (id) => (LEVELS.find((l) => l.id === id) || LEVELS[0]).label;
+  /** 攤商前台用：不顯示「非會員」字樣（後台照常顯示）。 */
+  const vendorLevelLabel = (id) => (!id || id === "nonMember" ? "" : levelLabel(id));
+  function hideNonMemberForVendor() {
+    const me = currentUser();
+    return !!me && me.role === "vendor" && effectiveLevel(me) === "nonMember";
+  }
+  function vendorMembershipTodayText(u) {
+    const st = membershipStatus(u);
+    if (st.set === "nonMember") return "";
+    if (st.state === "notStarted") return "今天：" + levelLabel(st.set) + "尚未開始（" + ymdText(st.start) + " 起）";
+    if (st.state === "expired") return "今天：" + levelLabel(st.set) + "已到期";
+    return membershipTodayText(u);
+  }
+  function vendorMembershipShortText(u) {
+    const st = membershipStatus(u);
+    if (st.set === "nonMember") return "";
+    if (st.state === "notStarted") return "今天：" + levelLabel(st.set) + "尚未開始";
+    if (st.state === "expired") return "今天：" + levelLabel(st.set) + "已到期";
+    return membershipShortText(u);
+  }
+  /** 攤商看到的通知文字：自己目前是非會員時，不出現「非會員」字樣。 */
+  function vendorNoticeText(t) {
+    t = String(t == null ? "" : t);
+    if (!hideNonMemberForVendor() || t.indexOf("非會員") < 0) return t;
+    return t.replace(/非會員（全體）/g, "全體").replace(/非會員/g, "一般攤商");
+  }
   const levelBadgeClass = (id) => (id === "vip" ? "vip" : id === "member" ? "" : "sand");
   const addonById = (id) => ADDONS.find((a) => a.id === id);
   const money = (n) => "NT$" + Number(n).toLocaleString("zh-TW");
@@ -1262,6 +1293,17 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 
   function effectiveLevel(u, at) {
     return membershipStatus(u, at).effective;
+  }
+
+  const NAME_MAX = 8, STALL_MAX = 10;
+  function charLen(v) { return Array.from(String(v == null ? "" : v).trim()).length; }
+  /** 姓名／攤位名長度檢查。prev 有給時，原本就超過上限且沒改的舊資料可以保留。 */
+  function nameLenError(field, value, prev) {
+    const v = String(value == null ? "" : value).trim();
+    if (prev !== undefined && String(prev == null ? "" : prev).trim() === v) return "";
+    if (field === "stallName") return charLen(v) > STALL_MAX ? "攤位名稱最多 10 個字。" : "";
+    if (field === "realName") return charLen(v) > NAME_MAX ? "真實姓名最多 8 個字。" : "";
+    return charLen(v) > NAME_MAX ? "稱呼最多 8 個字。" : "";
   }
 
   function membershipPeriodText(u) {
@@ -1510,6 +1552,19 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return Math.max(1, m) + " 分";
   }
 
+  /** 這位攤商自己可以開始報名的時間（依有效身分）。 */
+  function myOpenAt(sess, level) {
+    const w = priorityWindows(sess);
+    if (!w.enabled || !w.vipStart) return null;
+    if (level === "vip") return w.vipStart;
+    if (level === "member") return w.memberOpen;
+    return w.allOpen;
+  }
+  function regTimeMessage(sess, level) {
+    const at = myOpenAt(sess, level);
+    return "目前不是你的報名時間點" + (at ? "，你的開放時間：" + formatDateTime(at.toISOString()) + "（倒數 " + formatCountdown(at) + "）" : "") + "。";
+  }
+
   function stageLabel(stage) {
     if (stage === "not-started") return "尚未開始報名";
     if (stage === "vip") return "目前僅開放 VIP 會員報名";
@@ -1527,8 +1582,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     }
     if (!allowed && !isAdmin) {
       if (info.stage === "not-started") msg += "開放前還不能送出報名。";
-      else if (info.stage === "vip") msg += "你目前是" + levelLabel(level) + "，暫時還不能送出；時間到了會開放下一層，不是不能報名。";
-      else if (info.stage === "member") msg += "你目前是非會員，全體開放後即可送出。";
+      else msg += regTimeMessage(sess, level) + "時間到了就可以送出報名。";
+    }
+    if (!isAdmin) {
+      msg = msg.replace(/非會員（全體）將於/g, "全體將於");
+      if (level === "nonMember") msg = msg.replace(/非會員/g, "一般攤商");
     }
     return '<div class="priority-banner' + (allowed || isAdmin ? "" : " blocked") + '" id="priority-banner">' +
       "<p>" + escapeHtml(msg) + "</p></div>";
@@ -1595,6 +1653,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "室內或室外", "參加日期", "天數", "本場販售物品", "活動品調查",
       "加租電力", "加租水", "加租桌子", "加租椅子", "加租傘具", "特殊加購", "備註",
       "價格種類", "原價攤位費", "會員折扣", "加租合計", "保證金", "應繳總額", "繳費狀態", "錄取狀態",
+      "匯款帳號後五碼", "匯款日期", "回報時間",
       "個資同意時間（台北）", "同意書版本", "活動影像用於宣傳",
     ];
     const lines = [headers.join(",")];
@@ -1621,6 +1680,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           priceKindOf(r), bd.listPrice ?? "", bd.discount ?? "", bd.addonTotal ?? "", bd.deposit ?? "", r.amount ?? "",
           r.status === "paid" ? "已繳" : "未繳",
           flowInfo(regFlow(r)).label,
+          r.reportLast5 || "", r.reportDate || "", r.reportedAt ? formatDateTime(r.reportedAt) : "",
           u.privacyConsentAt ? formatDateTime(u.privacyConsentAt) : "", u.privacyConsentVersion || (u.privacyConsentAt ? "舊版（未記錄版本）" : ""),
           u.imagePromoConsent ? imageChoiceLabel(u.imagePromoConsent) : "",
         ];
@@ -2006,7 +2066,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     }
     const share = u.memberNo ? '<div class="grp-share mt" id="my-invite-code">你的邀請碼：<b>' + escapeHtml(u.memberNo) + "</b>（你的會員編號）。把這個邀請碼給還沒參加過拾光的新朋友，請對方報名同一檔時填寫。" +
       (level === "nonMember" ? "揪團成功時你們兩位都以揪團價 " + money(groupDaily()) + "／天計。" : "新朋友可用揪團價 " + money(groupDaily()) + "／天；會員本人維持會員價。") +
-      "<br><b>想兩人同享揪團價，請在繳費前完成填寫；邀請人若已繳費恕不退差額，新朋友仍享揪團價。</b></div>" : "";
+      "<br><b>想兩人同享揪團價，請在繳費前完成填寫；邀請人若已繳費恕不退差額，新朋友仍享揪團價。</b>" +
+      '<div class="actions mt"><button type="button" class="btn sm primary" id="share-invite-btn" data-action="share-invite" data-code="' + escapeHtml(u.memberNo) + '">分享邀請碼</button></div></div>' : "";
     const paidBeforeNote = mine.some((p) => p.inviterId === u.id && inviterPaidBeforeList(p)) ? '<div class="grp-line" id="inviter-paid-before">你在揪團配對前已完成繳費，已繳金額維持不變（不退差額）；新朋友仍可享揪團價。</div>' : "";
     if (!body && !form && !share) return "";
     return '<div class="card grp-card" id="group-card"><h3>揪團價（邀新朋友）</h3>' + body + paidBeforeNote + form + share + "</div>";
@@ -2417,13 +2478,14 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     const rows = [];
     const pk = bd.priceKind || (bd.level === "nonMember" ? "原價" : "會員價");
     rows.push('<tr><td>價格種類</td><td><b>' + escapeHtml(pk) + "</b></td></tr>");
-    rows.push('<tr><td>原價攤位費（非會員 ' + money(bd.nonMemberDaily) + " × " + bd.dayCount + " 天）</td><td>" + money(bd.listPrice) + "</td></tr>");
+    rows.push("<tr><td>原價攤位費（" + money(bd.nonMemberDaily) + " × " + bd.dayCount + " 天）</td><td>" + money(bd.listPrice) + "</td></tr>");
     if (pk === "揪團價" && bd.discount > 0) {
       rows.push('<tr class="minus"><td>揪團價（（' + bd.nonMemberDaily + "−" + bd.levelDaily + "）× " + bd.dayCount + " 天）</td><td>−" + money(bd.discount) + "</td></tr>");
     } else if (bd.discount > 0) {
       rows.push('<tr class="minus"><td>' + escapeHtml(level) + "折扣（（" + bd.nonMemberDaily + "−" + bd.levelDaily + "）× " + bd.dayCount + " 天）</td><td>−" + money(bd.discount) + "</td></tr>");
     } else {
-      rows.push('<tr class="muted"><td>會員折扣（目前為' + escapeHtml(level) + "）</td><td>" + money(0) + "</td></tr>");
+      const lvShown = hideNonMemberForVendor() && bd.level === "nonMember" ? "" : level;
+      rows.push('<tr class="muted"><td>會員折扣' + (lvShown ? "（目前為" + escapeHtml(lvShown) + "）" : "") + "</td><td>" + money(0) + "</td></tr>");
     }
     if (bd.addonLines.length) {
       bd.addonLines.forEach((line) => {
@@ -2592,7 +2654,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function membershipNoticeHtml(vendor) {
     const st = membershipStatus(vendor);
     if (st.state !== "expired" && st.state !== "notStarted") return "";
-    return '<div class="member-notice">' + escapeHtml(membershipTodayText(vendor) + "。會員期間：" + membershipPeriodText(vendor) + "。") + "</div>";
+    return '<div class="member-notice">' + escapeHtml(vendorMembershipTodayText(vendor) + "。會員期間：" + membershipPeriodText(vendor) + "。") + "</div>";
   }
 
   function registrationForm(sess, vendor, existing, opts) {
@@ -2667,8 +2729,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       err +
       (locked
         ? '<p class="okmsg mt">這筆報名已繳費，如需修改請洽主辦方。</p>'
-        : '<button class="btn primary block mt" type="submit" id="reg-submit"' + (allowed ? "" : " disabled") + ">" + (existing ? "儲存報名" : "送出報名") + "</button>" +
-          (allowed ? "" : '<p class="hint" id="reg-block-hint">目前還不能送出報名，請等到輪到你的層級開放。</p>')) +
+        : '<button class="btn primary block mt' + (allowed ? "" : " is-blocked") + '" type="submit" id="reg-submit"' + (allowed ? "" : ' aria-disabled="true" data-blocked="1"') + ">" + (existing ? "儲存報名" : "送出報名") + "</button>" +
+          (allowed ? "" : '<p class="hint reg-block-hint" id="reg-block-hint" role="alert"><b>' + escapeHtml(regTimeMessage(sess, level)) + "</b>時間到了就可以送出報名。</p>")) 
     "</form>";
   }
 
@@ -2781,7 +2843,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           demoVendors.map((v) =>
             '<button type="button" class="demo-acc" data-action="demo" data-email="' + v.email + '">' +
               '<div class="who"><b>' + escapeHtml(v.name) + "</b><span>" + v.email + (v.note ? " · " + v.note : "") + "</span></div>" +
-              '<span class="badge ' + levelBadgeClass(v.level) + '">' + levelLabel(v.level) + "</span>" +
+              (v.level && v.level !== "nonMember" ? '<span class="badge ' + levelBadgeClass(v.level) + '">' + levelLabel(v.level) + "</span>" : "") +
               '<span class="go">登入</span>' +
             "</button>"
           ).join("") +
@@ -2827,15 +2889,20 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       "<h1 class=\"greet\">你好，" + escapeHtml(u.name) + "</h1>" +
       '<p class="lead">' + (u.stallName ? escapeHtml(u.stallName) + " · " : "") + "每檔獨立報名，查看費用與繳費狀態</p>" +
-      '<section class="member-card" aria-label="會員等級">' +
+      (effectiveLevel(u) === "nonMember" && (u.level || "nonMember") === "nonMember"
+        ? '<section class="member-card" aria-label="會員資訊" id="vendor-member-card-plain">' +
+          (u.memberNo ? '<div class="period-line">會員編號 ' + escapeHtml(u.memberNo) + "</div>" : "") +
+          renewalHtml(u, true) +
+        "</section>"
+        : '<section class="member-card" aria-label="會員等級">' +
         '<div class="l">會員等級</div>' +
-        '<div class="v">' + levelLabel(effectiveLevel(u)) + "</div>" +
-        '<div class="period-line">' + escapeHtml(membershipShortText(u)) + (u.memberStart || u.memberEnd ? " · 期間 " + escapeHtml(membershipPeriodText(u)) : "") + "</div>" +
+        '<div class="v">' + escapeHtml(vendorLevelLabel(effectiveLevel(u)) || levelLabel(u.level)) + "</div>" +
+        '<div class="period-line">' + escapeHtml(vendorMembershipShortText(u)) + (u.memberStart || u.memberEnd ? " · 期間 " + escapeHtml(membershipPeriodText(u)) : "") + "</div>" +
         '<div class="fee-row"><span>預設單日攤位費 ' + tempMark() + "</span><span class=\"amt\">" + money(daily[effectiveLevel(u)] ?? daily.nonMember) + "</span></div>" +
         (u.memberNo ? '<div class="period-line">會員編號 ' + escapeHtml(u.memberNo) + "</div>" : "") +
         renewalHtml(u, true) +
-      "</section>" +
-      '<p class="small">實際金額依各場次的室內／室外單日價、報名天數與加租項目計算。預設為非會員 ' + money(daily.nonMember) + "、會員／VIP " + money(daily.member) + "。</p>" +
+      "</section>") +
+      '<p class="small">實際金額依各場次的室內／室外單日價、報名天數與加租項目計算。預設為一般攤位 ' + money(daily.nonMember) + "、會員／VIP " + money(daily.member) + "。</p>" +
       '<div class="rowh"><h2>各場報名</h2></div>' +
       '<div class="list">' + (list || '<div class="empty">目前還沒有場次</div>') + "</div>" +
       tabbar("vendor", "vendor-home") +
@@ -2850,17 +2917,19 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function profileMembershipHtml(u) {
     const st = membershipStatus(u);
     const cls = st.state === "expired" || st.state === "notStarted" ? " warn" : "";
+    const plain = st.set === "nonMember" && st.effective === "nonMember";
+    const todayTxt = vendorMembershipTodayText(u);
     return '<div class="rowh"><h2>會員資格</h2></div>' +
       '<p class="hint">會員資格由主辦方管理，這幾項不能自行修改。</p>' +
-      lockedField("profile-set-level", "後台設定身分", levelLabel(st.set)) +
+      (plain ? "" : lockedField("profile-set-level", "後台設定身分", levelLabel(st.set))) +
       lockedField("profile-member-start", "會員起始日", u.memberStart ? ymdText(u.memberStart) : "未設定") +
       lockedField("profile-member-end", "會員截止日期", u.memberEnd ? ymdText(u.memberEnd) : "未設定") +
-      '<div class="member-status' + cls + '" id="profile-member-status">' +
+      (plain ? "" : '<div class="member-status' + cls + '" id="profile-member-status">' +
         "<div>後台設定：" + escapeHtml(levelLabel(st.set)) + "</div>" +
         (st.set !== "nonMember" ? "<div>會員期間：" + escapeHtml(membershipPeriodText(u)) + "</div>" : "") +
-        "<div><b>" + escapeHtml(membershipTodayText(u)) + "</b></div>" +
-        "<div>目前有效身分：" + escapeHtml(levelLabel(st.effective)) + "</div>" +
-      "</div>";
+        (todayTxt ? "<div><b>" + escapeHtml(todayTxt) + "</b></div>" : "") +
+        (vendorLevelLabel(st.effective) ? "<div>目前有效身分：" + escapeHtml(vendorLevelLabel(st.effective)) + "</div>" : "") +
+      "</div>");
   }
 
   function viewVendorProfile() {
@@ -2869,16 +2938,17 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<div class="shell">' + protoBar() +
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       " <h1 class=\"greet\">我的資料</h1>" +
+      (view.error ? '<div class="err" id="profile-error">' + escapeHtml(view.error) + "</div>" : "") +
       '<p class="lead">可編輯真實姓名、稱呼、攤位名稱、電話、居住區、LINE@名稱與賣什麼。會員編號與信箱不能更改。</p>' +
       profilePhotoHtml(u) +
       '<form data-action="save-profile">' +
         lockedField("profile-member-no", "會員編號", u.memberNo || "審核通過後產生") +
         '<label class="f" for="realName">真實姓名</label>' +
-        '<input id="realName" name="realName" type="text" value="' + escapeHtml(u.realName || "") + '">' +
+        '<input id="realName" name="realName" type="text" maxlength="' + Math.max(NAME_MAX, charLen(u.realName)) + '" value="' + escapeHtml(u.realName || "") + '"><p class="hint">最多 8 個字。</p>' +
         '<label class="f" for="name">稱呼</label>' +
-        '<input id="name" name="name" type="text" required value="' + escapeHtml(u.name) + '">' +
+        '<input id="name" name="name" type="text" required maxlength="' + Math.max(NAME_MAX, charLen(u.name)) + '" value="' + escapeHtml(u.name) + '"><p class="hint">最多 8 個字。</p>' +
         '<label class="f" for="stallName">攤位名稱</label>' +
-        '<input id="stallName" name="stallName" type="text" value="' + escapeHtml(u.stallName || "") + '" placeholder="選填">' +
+        '<input id="stallName" name="stallName" type="text" maxlength="' + Math.max(STALL_MAX, charLen(u.stallName)) + '" value="' + escapeHtml(u.stallName || "") + '" placeholder="選填"><p class="hint">最多 10 個字。</p>' +
         '<label class="f" for="phone">電話</label>' +
         '<input id="phone" name="phone" type="tel" value="' + escapeHtml(u.phone || "") + '" placeholder="例如 0912-000-000">' +
         '<label class="f" for="district">您是在哪一區的居民?(例如:台南市歸仁區)</label>' +
@@ -3068,9 +3138,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<label class="f" for="v-password">初始密碼</label>' +
         '<input id="v-password" name="password" type="text"' + (REMOTE ? ' minlength="8" placeholder="至少 8 碼"' : ' required') + ' value="' + (REMOTE ? "" : dv("password", DEMO_PASSWORD)) + '">' + (REMOTE ? '<p class="hint">密碼送到伺服器後只保存雜湊。留空會產生隨機密碼，之後可按「重設密碼」取得臨時密碼。</p>' : "") +
         '<label class="f" for="v-name">稱呼</label>' +
-        '<input id="v-name" name="name" type="text" required placeholder="範例攤商G" value="' + dv("name") + '">' +
+        '<input id="v-name" name="name" type="text" required maxlength="8" placeholder="範例攤商G" value="' + dv("name") + '"><p class="hint">最多 8 個字。</p>' +
         '<label class="f" for="v-stall">攤位名稱</label>' +
-        '<input id="v-stall" name="stallName" type="text" placeholder="選填" value="' + dv("stallName") + '">' +
+        '<input id="v-stall" name="stallName" type="text" maxlength="10" placeholder="選填" value="' + dv("stallName") + '"><p class="hint">最多 10 個字。</p>' +
         '<label class="f" for="v-phone">電話</label>' +
         '<input id="v-phone" name="phone" type="tel" value="' + dv("phone") + '">' +
         '<label class="f" for="v-district">居住區</label>' +
@@ -3313,7 +3383,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           FLOWS.map((f) => '<option value="' + f.id + '"' + (regFlow(r) === f.id ? " selected" : "") + ">" + f.label + "</option>").join("") +
         "</select></div>" +
         (regFlow(r) === "pending" ? '<div class="quick-acts"><button type="button" class="btn sm primary" data-action="quick-flow" data-flow="accepted" data-id="' + r.id + '">錄取</button><button type="button" class="btn sm soft" data-action="quick-flow" data-flow="waitlist" data-id="' + r.id + '">候補</button><button type="button" class="btn sm danger" data-action="quick-flow" data-flow="rejected" data-id="' + r.id + '">未錄取</button></div>' : "") +
-        (regFlow(r) === "accepted" ? '<div class="quick-acts"><button type="button" class="btn sm ok" data-action="quick-flow" data-flow="paid" data-id="' + r.id + '">標示已繳費</button></div>' : "") +
+        (r.reportLast5 && ["accepted", "paid"].indexOf(regFlow(r)) >= 0 ? '<div class="sub reg-report-line" data-reg-report="' + r.id + '">' + (regFlow(r) === "accepted" ? '<span class="badge sand">已回報待核實</span> ' : "回報：") + "帳號後五碼 <b>" + escapeHtml(r.reportLast5) + "</b> · 匯款日期 " + escapeHtml(ymdText(r.reportDate)) + (r.reportedAt ? " · 回報時間 " + escapeHtml(formatDateTime(r.reportedAt)) : "") + "</div>" : "") +
+        (!r.reportLast5 && r.reportNote && regFlow(r) === "accepted" ? '<div class="sub reg-report-line warn-sub" data-reg-report="' + r.id + '">' + escapeHtml(r.reportNote) + "</div>" : "") +
+        (regFlow(r) === "accepted" ? '<div class="quick-acts"><button type="button" class="btn sm ok" data-action="quick-flow" data-flow="paid" data-id="' + r.id + '">標示已繳費</button>' +
+          (r.reportLast5 ? '<button type="button" class="btn sm soft" data-action="return-reg-report" data-id="' + r.id + '">退回重報</button>' : "") + "</div>" : "") +
         (regFlow(r) === "waitlist" && left > 0 ? '<div class="quick-acts"><button type="button" class="btn sm primary" data-action="quick-flow" data-flow="accepted" data-id="' + r.id + '">候補改為錄取</button></div>' : "") +
         (r.submittedAt ? '<div class="sub time-line">填寫時間：' + escapeHtml(formatDateTime(r.submittedAt)) + "</div>" : "") +
         (overCapItems(sess, r.addons).length ? '<div class="sub time-line warn-sub">加租數量超過目前上限，系統未自動更改</div>' : "") +
@@ -3416,6 +3489,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     ["points-expiry", "點數到期提醒"], ["rain", "雨天及活動異動"],
     ["member-fee", "會員費繳費通知"], ["member-fee-reminder", "會員費繳費提醒"],
     ["group-price", "揪團價變動通知"],
+    ["signup-approved", "帳號審核通過通知"],
   ];
   const AUTO_EMAIL_TYPES = ["vip-priority", "member-priority", "reg-success", "pay-reminder", "pre-event", "member-expiry", "member-fee", "member-fee-reminder", "group-price"];
   function emailToggleOn(type) {
@@ -3740,7 +3814,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   const MFKIND_LABEL = { join: "入會", renewal: "續約" };
   const feeOpen = (f) => f.status === "unpaid" || f.status === "reported";
   const isMemberLevel = (lv) => lv === "member" || lv === "vip";
-  function memberFeeAmount() { const v = sys().memberFee; return v == null || v === "" || isNaN(Number(v)) ? 300 : Math.max(0, Math.round(Number(v))); }
+  function memberFeeAmount() { const v = sys().memberFee; return v == null || v === "" || isNaN(Number(v)) ? 500 : Math.max(0, Math.round(Number(v))); }
   function feesOf(userId) { return (state.memberFees || []).filter((f) => f.userId === userId); }
 
   function memberFeeNotice(f, u, reminder) {
@@ -3930,7 +4004,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (!Array.isArray(data.memberFees)) data.memberFees = [];
     if (!Array.isArray(data.groupPairs)) data.groupPairs = [];
     if (data.settings && data.settings.system && (data.settings.system.groupDaily == null || data.settings.system.groupDaily === "")) data.settings.system.groupDaily = 400;
-    if (data.settings && data.settings.system && (data.settings.system.memberFee == null || data.settings.system.memberFee === "")) data.settings.system.memberFee = 300;
+    if (data.settings && data.settings.system && (data.settings.system.memberFee == null || data.settings.system.memberFee === "")) data.settings.system.memberFee = 500;
     if (!Array.isArray(data.violations)) data.violations = [];
     if (!Array.isArray(data.sendLogs)) data.sendLogs = [];
     if (!data.noticeSeq) data.noticeSeq = data.notifications.length;
@@ -3972,6 +4046,22 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "</div>";
   }
 
+  function regReported(reg) { return !!(reg && reg.reportLast5 && regFlow(reg) === "accepted"); }
+  function regReportFormHtml(reg) {
+    const reported = !!reg.reportLast5;
+    return '<div class="bank-box mt" id="reg-report-box">' +
+      (reported ? '<p class="small" id="reg-reported">已回報：帳號後五碼 ' + escapeHtml(reg.reportLast5) + "，匯款日期 " + escapeHtml(ymdText(reg.reportDate)) + "。主辦方核對中，可以重新回報。</p>" : "") +
+      (!reported && reg.reportNote ? '<p class="small warn-inline" id="reg-report-note">' + escapeHtml(reg.reportNote) + "</p>" : "") +
+      '<form data-action="report-reg-payment" data-id="' + reg.id + '" class="mfee-report" id="reg-report-form">' +
+        '<label class="f" for="rp5-' + reg.id + '">匯款帳號後五碼</label><input id="rp5-' + reg.id + '" name="last5" type="text" inputmode="numeric" maxlength="5" placeholder="例如 12345" value="' + escapeHtml(reg.reportLast5 || "") + '">' +
+        '<label class="f" for="rpd-' + reg.id + '">匯款日期</label><input id="rpd-' + reg.id + '" name="date" type="date" value="' + escapeHtml(reg.reportDate || "") + '">' +
+        '<button class="btn sm primary block mt" type="submit">' + (reported ? "更新回報" : "回報匯款") + "</button></form>" +
+      '<p class="small mb0 mt">匯款後在這裡填寫匯款帳號後五碼與匯款日期，主辦方核對後會改為「已繳費」。</p></div>';
+  }
+  function applyRegReportLocal(reg, last5, date) {
+    Object.assign(reg, { reportLast5: last5, reportDate: date, reportedAt: nowDate().toISOString(), reportNote: "", updatedAt: reg.updatedAt });
+  }
+
   function vendorFlowInfoHtml(sess, reg) {
     const f = regFlow(reg);
     const s = sys();
@@ -3979,7 +4069,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       return '<div class="card bank-box" id="pay-info"><h3>錄取待繳費</h3>' +
         '<p class="mb0">應繳 <b>' + money(reg.amount) + "</b> " + priceTagHtml(reg) + (sess.payDeadline ? "，請於 <b>" + ymdText(sess.payDeadline) + "</b> 前完成繳費" : "") + "。</p>" +
         bankDetailsHtml() +
-        (bankConfigured() ? '<p class="small mb0">匯款後請到官方 LINE@ ' + escapeHtml(s.lineId) + " 告知帳號後五碼，主辦方核對後會改為「已繳費」。</p>" : "") + "</div>";
+        regReportFormHtml(reg) + "</div>";
     }
     if (f === "paid") {
       return '<div class="member-status" id="flow-info">已完成繳費，活動前 ' + PRE_EVENT_DAYS + " 天會收到市集行前通知。</div>";
@@ -4085,7 +4175,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       ' <h1 class="greet">註冊新帳號</h1>' +
       '<p class="lead">送出後由主辦方審核，通過後才能登入，並產生會員編號。</p>' +
       '<form data-action="signup" id="signup-form" autocomplete="off">' +
-        '<label class="f" for="su-realName">真實姓名</label><input id="su-realName" name="realName" type="text" required value="' + dv("realName") + '">' +
+        '<label class="f" for="su-realName">真實姓名</label><input id="su-realName" name="realName" type="text" required maxlength="8" value="' + dv("realName") + '"><p class="hint">最多 8 個字。</p>' +
         '<label class="f" for="su-phone">電話</label><input id="su-phone" name="phone" type="tel" required placeholder="例如 0912-000-000" value="' + dv("phone") + '">' +
         '<label class="f" for="su-email">Email（登入帳號）</label><input id="su-email" name="email" type="email" required placeholder="you@example.com" value="' + dv("email") + '">' +
         '<p class="hint">Email 是登入帳號，註冊後不能自行更改。</p>' +
@@ -4205,8 +4295,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<article class="notice-item' + (read ? "" : " unread") + '" data-notice="' + n.id + '">' +
       '<div class="notice-top"><span class="badge type-' + n.type + '">' + t.label + "</span>" +
         '<span class="notice-time">' + escapeHtml(formatDateTime(n.createdAt)) + "</span></div>" +
-      "<h3>" + escapeHtml(n.title) + "</h3>" +
-      '<p class="notice-body" style="white-space:pre-wrap">' + escapeHtml(n.body) + "</p>" +
+      "<h3>" + escapeHtml(u && u.role === "vendor" ? vendorNoticeText(n.title) : n.title) + "</h3>" +
+      '<p class="notice-body" style="white-space:pre-wrap">' + escapeHtml(u && u.role === "vendor" ? vendorNoticeText(n.body) : n.body) + "</p>" +
       '<div class="notice-foot"><span class="small">時機：' + escapeHtml(t.timing) + "</span>" +
         (u ? (read ? '<span class="small read-mark">已讀</span>' : '<button type="button" class="preview-link" data-action="mark-read" data-id="' + n.id + '">標示已讀</button>') : "") +
       "</div></article>";
@@ -4549,9 +4639,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     data.noticeReads = {};
     // 範例會員費（虛構）
     data.memberFees = [
-      { id: "mf-demo-b", userId: "v-b", kind: "join", renewalId: "", amount: 300, deadline: "2026-12-09", status: "verified", reportLast5: "92046", reportDate: "2026-12-02", reportedAt: "2026-12-02T10:00:00+08:00", verifiedAt: "2026-12-03T10:00:00+08:00", verifiedBy: "阿盛", extended: false, createdAt: "2026-12-01T10:00:00+08:00", updatedAt: "2026-12-03T10:00:00+08:00", note: "範例", sample: true },
-      { id: "mf-demo-c", userId: "v-c", kind: "join", renewalId: "", amount: 300, deadline: "2026-12-10", status: "reported", reportLast5: "13579", reportDate: "2026-12-05", reportedAt: "2026-12-05T11:00:00+08:00", verifiedAt: "", verifiedBy: "", extended: false, createdAt: "2026-12-03T10:00:00+08:00", updatedAt: "2026-12-05T11:00:00+08:00", note: "範例", sample: true },
-      { id: "mf-demo-d", userId: "v-d", kind: "renewal", renewalId: "rn-1", amount: 300, deadline: "2026-12-11", status: "unpaid", reportLast5: "", reportDate: "", reportedAt: "", verifiedAt: "", verifiedBy: "", extended: false, createdAt: "2026-12-04T09:00:00+08:00", updatedAt: "2026-12-04T09:00:00+08:00", note: "範例", sample: true },
+      { id: "mf-demo-b", userId: "v-b", kind: "join", renewalId: "", amount: 500, deadline: "2026-12-09", status: "verified", reportLast5: "92046", reportDate: "2026-12-02", reportedAt: "2026-12-02T10:00:00+08:00", verifiedAt: "2026-12-03T10:00:00+08:00", verifiedBy: "阿盛", extended: false, createdAt: "2026-12-01T10:00:00+08:00", updatedAt: "2026-12-03T10:00:00+08:00", note: "範例", sample: true },
+      { id: "mf-demo-c", userId: "v-c", kind: "join", renewalId: "", amount: 500, deadline: "2026-12-10", status: "reported", reportLast5: "13579", reportDate: "2026-12-05", reportedAt: "2026-12-05T11:00:00+08:00", verifiedAt: "", verifiedBy: "", extended: false, createdAt: "2026-12-03T10:00:00+08:00", updatedAt: "2026-12-05T11:00:00+08:00", note: "範例", sample: true },
+      { id: "mf-demo-d", userId: "v-d", kind: "renewal", renewalId: "rn-1", amount: 500, deadline: "2026-12-11", status: "unpaid", reportLast5: "", reportDate: "", reportedAt: "", verifiedAt: "", verifiedBy: "", extended: false, createdAt: "2026-12-04T09:00:00+08:00", updatedAt: "2026-12-04T09:00:00+08:00", note: "範例", sample: true },
     ];
     data.renewals = [{ id: "rn-1", userId: "v-d", requestedAt: "2026-12-04T09:00:00+08:00", status: "pending", oldEnd: "2025-12-31", newEnd: "", reviewedAt: "", reviewer: "" }];
     data.violations = [
@@ -5098,7 +5188,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (existing && (existing.status === "paid" || regFlow(existing) === "paid") && !isAdmin) return { error: "已繳的報名請洽主辦方修改。" };
     const resubmit = !!existing && ["cancelled", "rejected"].indexOf(regFlow(existing)) >= 0;
     if (!isAdmin && (!existing || resubmit) && !canRegisterAt(sess, effectiveLevel(vendor))) {
-      return { error: "目前還輪不到你的層級報名，請等到開放時間再送出。" };
+      return { error: regTimeMessage(sess, effectiveLevel(vendor)) + "時間到了就可以送出報名。" };
     }
     ADDONS.forEach(function (def) {
       if (def.qtyType !== "qty") return;
@@ -5195,6 +5285,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (action === "save-profile") {
       const u = currentUser();
       if (!u) return;
+      const lenErr = nameLenError("realName", data.realName, u.realName || "") || nameLenError("name", data.name || u.name, u.name) || nameLenError("stallName", data.stallName, u.stallName || "");
+      if (lenErr) { view.flash = ""; toast(lenErr); view.error = lenErr; render(); return; }
       u.name = data.name || u.name;
       u.stallName = data.stallName || "";
       u.phone = data.phone || "";
@@ -5211,6 +5303,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 
     if (action === "create-vendor") {
       const email = (data.email || "").toLowerCase();
+      const cvLenErr = nameLenError("name", data.name) || nameLenError("stallName", data.stallName);
+      if (cvLenErr) { view.error = cvLenErr; view.draft = data; render(); return; }
       if (state.users.some((u) => u.email.toLowerCase() === email)) {
         view.error = "這個信箱已經有人使用。";
         view.draft = data;
@@ -5289,6 +5383,16 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     }
 
     if (action === "create-reg" || action === "update-reg") {
+      const blockedBtn = form.querySelector('#reg-submit[data-blocked="1"]');
+      if (blockedBtn && form.getAttribute("data-admin") !== "1") {
+        const bs = sessionById(form.getAttribute("data-session"));
+        const meB = currentUser();
+        const msg = bs && meB ? regTimeMessage(bs, effectiveLevel(meB)) : "目前不是你的報名時間點。";
+        view.error = msg;
+        render();
+        toast(msg);
+        return;
+      }
       const result = saveRegistrationFromForm(form);
       if (result.error) {
         view.error = result.error;
@@ -5314,6 +5418,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       const email = (d.email || "").toLowerCase();
       let err = "";
       if (!d.realName) err = "請填寫真實姓名。";
+      else if (charLen(d.realName) > NAME_MAX) err = "真實姓名最多 8 個字。";
       else if (!d.phone) err = "請填寫電話。";
       else if (!email || email.indexOf("@") < 1) err = "請填寫正確的 Email。";
       else if (!REMOTE && state.users.some((u) => u.email.toLowerCase() === email)) err = "這個 Email 已經註冊過。忘記密碼可以回登入頁按「忘記密碼」。";
@@ -5525,6 +5630,28 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       return;
     }
 
+    if (action === "report-reg-payment") {
+      const u = currentUser();
+      const reg = regById(form.getAttribute("data-id"));
+      const last5 = String(data.last5 || "").trim();
+      const date = String(data.date || "").trim();
+      if (!reg || !u || reg.vendorId !== u.id || regFlow(reg) !== "accepted") { toast("這筆報名目前不能回報匯款"); return; }
+      if (!/^\d{5}$/.test(last5)) { toast("請填寫匯款帳號後五碼（5 位數字）"); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast("請選擇匯款日期"); return; }
+      if (REMOTE) {
+        remoteCall({ action: "reportRegPayment", token: remote.token, regId: reg.id, last5, date }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "回報失敗"); return; }
+          applySnapshot(res.snapshot); toast("已回報匯款，等待主辦方核對"); render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      applyRegReportLocal(reg, last5, date);
+      persist();
+      toast("已回報匯款，等待主辦方核對");
+      render();
+      return;
+    }
+
     if (action === "report-member-fee") {
       const u = currentUser();
       const f = (state.memberFees || []).find((x) => x.id === form.getAttribute("data-id"));
@@ -5603,7 +5730,54 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     afterInviteLocal(reg);
   });
 
+  function inviteShareUrl() {
+    const cfg = String(sys().appUrl || "").trim();
+    return /^https?:\/\//i.test(cfg) ? cfg : location.origin + location.pathname;
+  }
+  function inviteShareText(code) {
+    return "我的拾光舊物市集揪團邀請碼：" + code + "\n和我一起報名同一檔，報名時填寫這個邀請碼（我的會員編號），就可以一起享揪團價！\n報名系統：" + inviteShareUrl();
+  }
+  function shareInviteToLine(code) {
+    const text = inviteShareText(code);
+    const url = "https://line.me/R/share?text=" + encodeURIComponent(text);
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function () {}); } catch (e) {}
+    let w = null;
+    try { w = window.open(url, "_blank", "noopener"); } catch (e) { w = null; }
+    if (!w) location.href = url;
+  }
+
+  function returnRegReportLocal(reg) {
+    const sess = sessionById(reg.sessionId) || {};
+    Object.assign(reg, { reportLast5: "", reportDate: "", reportedAt: "", reportNote: "回報資料不符，請重新回報" });
+    addNotice({ type: "pay-reminder", title: (sess.title || "報名") + "：匯款資料需要重新確認", body: "你回報的攤位費匯款資料主辦方無法核對，請到這一檔的「查看明細」重新回報匯款帳號後五碼與匯款日期，或聯絡官方 LINE@ " + sys().lineId + "。", audience: { kind: "user", userId: reg.vendorId }, sessionId: reg.sessionId, createdBy: sys().adminName });
+  }
+
   $app.addEventListener("click", (ev) => {
+    const retBtn = ev.target.closest("[data-action='return-reg-report']");
+    if (retBtn) {
+      ev.preventDefault();
+      const me = currentUser();
+      const reg = regById(retBtn.getAttribute("data-id"));
+      if (!me || me.role !== "admin" || !reg || !reg.reportLast5) return;
+      if (REMOTE) {
+        remoteCall({ action: "returnRegReport", token: remote.token, regId: reg.id }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "處理失敗"); return; }
+          applySnapshot(res.snapshot); toast("已退回，請攤商重新回報"); render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      returnRegReportLocal(reg);
+      persist();
+      toast("已退回，請攤商重新回報");
+      render();
+      return;
+    }
+    const shareBtn = ev.target.closest("[data-action='share-invite']");
+    if (shareBtn) {
+      ev.preventDefault();
+      shareInviteToLine(shareBtn.getAttribute("data-code") || "");
+      return;
+    }
     const qtyBtn = ev.target.closest("[data-action='qty-inc'], [data-action='qty-dec']");
     if (qtyBtn) {
       ev.preventDefault();
