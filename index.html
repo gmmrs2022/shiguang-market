@@ -3022,7 +3022,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<input id="me-' + v.id + '" type="date" data-field="memberEnd" value="' + escapeHtml(draft ? draft.end : (v.memberEnd || "")) + '"></div>' +
       "</div>" + err +
       '<div class="meta-line"><div class="small">更改身分或期間後，未繳報名依今天的有效身分重算</div>' +
-        '<div class="row-acts"><button type="button" class="btn sm soft" data-action="save-member-dates" data-id="' + v.id + '">儲存期間</button>' +
+        '<div class="row-acts">' +
+        (v.status === "rejected" ? '<button type="button" class="btn sm primary" data-action="approve-signup" data-id="' + v.id + '">改為核准</button>' : "") +
+        '<button type="button" class="btn sm soft" data-action="save-member-dates" data-id="' + v.id + '">儲存期間</button>' +
         '<button type="button" class="preview-link" data-action="go" data-to="admin-violations" data-id="' + v.id + '">違規紀錄</button>' +
         (REMOTE ? '<button type="button" class="preview-link" data-action="admin-reset-pw" data-id="' + v.id + '">重設密碼</button>' : "") +
         (REMOTE ? "" : '<button type="button" class="preview-link" data-action="preview" data-id="' + v.id + '">預覽攤商畫面</button>') + "</div></div>" +
@@ -5872,13 +5874,14 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (action === "approve-signup" || action === "reject-signup") {
       ev.preventDefault();
       const u = userById(el.getAttribute("data-id"));
-      if (!u || u.status !== "pending") return;
+      if (!u) return;
+      if (action === "approve-signup" ? (u.status !== "pending" && u.status !== "rejected") : u.status !== "pending") return;
       u.reviewedAt = nowDate().toISOString();
       u.reviewer = sys().adminName;
       if (action === "approve-signup") {
         const before = { status: u.status, level: u.level };
         u.status = "approved";
-        u.memberNo = nextMemberNo();
+        if (!u.memberNo) u.memberNo = nextMemberNo();
         memberFeeAfterUserChange(before, u);
         addNotice({ type: "announcement", title: "註冊審核通過", body: "歡迎加入拾光舊物市集！你的會員編號是 " + u.memberNo + "。可以到「我的資料」補上攤位名稱。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
         toast("已核准 " + u.name + "，會員編號 " + u.memberNo);
