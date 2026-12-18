@@ -1094,6 +1094,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 .btn.is-blocked, .btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
 .reg-block-hint { color: #9a3b2e; background: #f8e9e4; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
 .reg-report-line { margin-top: 6px; }
+.member-compare .mc-title { text-align: center; margin-bottom: 6px; }
+.member-compare .mc-p { margin: 8px 0; line-height: 1.7; }
+.member-compare .mc-list { margin: 4px 0 8px; padding-left: 1.4em; line-height: 1.7; }
+.member-compare .mc-list li { margin: 4px 0; }
 
   </style>
 </head>
@@ -2078,13 +2082,21 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   /** 報名表：非會員的會員比較 */
   function memberCompareHtml(vendor, sess) {
     if (!vendor || vendor.role !== "vendor" || effectiveLevel(vendor) !== "nonMember") return "";
-    const fee = memberFeeAmount();
-    const daily = state.settings.daily || DEFAULT_DAILY;
-    const nm = Number(daily.nonMember) || 500, m = Number(daily.member) || 300;
-    const diff = Math.max(0, nm - m);
-    const days = diff > 0 ? Math.ceil(fee / diff) : 0;
-    return '<div class="member-compare" id="member-compare"><b>加入會員：年費 ' + fee + "，每天 " + m + "，比原價每天省 " + diff + (days ? "，擺 " + days + " 天就回本" : "") + "</b>" +
-      '<div class="small">也可以揪團：邀一位沒參加過拾光的新朋友一起報名同一檔，兩位都以揪團價 ' + money(groupDaily()) + "／天計。</div>" +
+    const paras = [
+      "我們希望將更多的心力與資源，投入在認同拾光理念、願意共同遵守市集規範的好朋友身上，讓好朋友成為長期陪伴我們的好攤友！",
+      "因此，本系統將採用會員分級制度，不同會員層級將享有不同的報名費用與專屬權益。",
+      "非會員也不用擔心，我們特別準備了「揪團優惠」！",
+      "只要每次邀請一位從未參加過拾光舊物市集的新朋友，共同報名同一檔活動，兩人皆可享有揪團優惠價 NT$400／人／天。",
+    ];
+    return '<div class="member-compare" id="member-compare"><div class="mc-title"><b>｜會員分級制度與揪團優惠｜</b></div>' +
+      paras.map((t) => '<p class="mc-p">' + escapeHtml(t) + "</p>").join("") +
+      '<p class="mc-p"><b>⚠️ 揪團優惠注意事項：</b></p>' +
+      '<ul class="mc-list">' +
+        "<li>其中一位須為首次參加拾光舊物市集的新攤友。</li>" +
+        "<li>兩位須共同報名同一檔活動。</li>" +
+        "<li>請務必於報名時一併提出揪團申請，若其中一位已完成報名及付款，恕無法事後補登或追溯優惠。</li>" +
+      "</ul>" +
+      '<p class="mc-p">歡迎大家帶著好朋友一起加入拾光，讓舊物找到新主人，也讓好朋友成為好攤友！</p>' +
       '<button type="button" class="btn sm soft mt" data-action="go" data-to="vendor-profile" id="member-compare-btn">了解／申請加入會員</button></div>';
   }
   function groupFormFieldHtml(sess, vendor, existing, isAdmin) {
@@ -2920,18 +2932,19 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function profileMembershipHtml(u) {
     const st = membershipStatus(u);
     const cls = st.state === "expired" || st.state === "notStarted" ? " warn" : "";
-    const plain = st.set === "nonMember" && st.effective === "nonMember";
-    const todayTxt = vendorMembershipTodayText(u);
+    // 「我的資料」要讓攤商知道自己的身分：後台設定為非會員時也顯示「非會員」
+    const plain = st.set === "nonMember";
+    const todayTxt = plain ? "" : vendorMembershipTodayText(u);
     return '<div class="rowh"><h2>會員資格</h2></div>' +
       '<p class="hint">會員資格由主辦方管理，這幾項不能自行修改。</p>' +
-      (plain ? "" : lockedField("profile-set-level", "後台設定身分", levelLabel(st.set))) +
+      lockedField("profile-set-level", "後台設定身分", levelLabel(st.set)) +
       lockedField("profile-member-start", "會員起始日", u.memberStart ? ymdText(u.memberStart) : "未設定") +
       lockedField("profile-member-end", "會員截止日期", u.memberEnd ? ymdText(u.memberEnd) : "未設定") +
-      (plain ? "" : '<div class="member-status' + cls + '" id="profile-member-status">' +
-        "<div>後台設定：" + escapeHtml(levelLabel(st.set)) + "</div>" +
+      ('<div class="member-status' + cls + '" id="profile-member-status">' +
+        "<div>" + (plain ? "後台設定身分：" : "後台設定：") + escapeHtml(levelLabel(st.set)) + "</div>" +
         (st.set !== "nonMember" ? "<div>會員期間：" + escapeHtml(membershipPeriodText(u)) + "</div>" : "") +
         (todayTxt ? "<div><b>" + escapeHtml(todayTxt) + "</b></div>" : "") +
-        (vendorLevelLabel(st.effective) ? "<div>目前有效身分：" + escapeHtml(vendorLevelLabel(st.effective)) + "</div>" : "") +
+        (plain ? "<div>目前有效身分：非會員</div>" : (vendorLevelLabel(st.effective) ? "<div>目前有效身分：" + escapeHtml(vendorLevelLabel(st.effective)) + "</div>" : "")) +
       "</div>");
   }
 
@@ -3773,7 +3786,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
             addNotice({
               type: "pay-reminder", key: "pay:" + r.id + ":" + sess.payDeadline,
               title: sess.title + "：繳費提醒",
-              body: "您的報名已錄取，請於 " + ymdText(sess.payDeadline) + " 前完成繳費，應繳 " + money(r.amount) + "（" + priceKindOf(r) + "）。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+              body: "您的報名已錄取，請於 " + ymdText(sess.payDeadline) + " 前完成繳費，應繳 " + money(r.amount) + "（" + priceKindOf(r) + "）。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
               audience: { kind: "user", userId: r.vendorId }, sessionId: sess.id,
             });
           });
@@ -3973,13 +3986,13 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (flow === "accepted" && prev === "waitlist") {
         addNotice({
           type: "waitlist", title: sess.title + "：候補錄取通知",
-          body: "有名額釋出，您已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+          body: "有名額釋出，您已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "accepted") {
         addNotice({
           type: "reg-result", title: sess.title + "：已錄取",
-          body: "您的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請告知主辦方帳號後五碼。",
+          body: "您的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "waitlist") {
@@ -4889,6 +4902,51 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     } catch (e) { /* 下次再試 */ }
   }
 
+
+  /* ===== 錄取通知信的「?pay=場次編號」連結：登入後直接打開這一檔的報名明細（可填匯款帳號後五碼） ===== */
+  const PAY_LINK_KEY = "shiguang-pay-session";
+  function peekPaySession() {
+    try {
+      const q = new URLSearchParams(location.search || "");
+      if (q.get("pay")) return String(q.get("pay")).trim();
+    } catch (e) { /* ignore */ }
+    if (location.hash) {
+      const m = String(location.hash).match(/pay=([^&]+)/);
+      if (m) { try { return decodeURIComponent(m[1]).trim(); } catch (e) { return m[1].trim(); } }
+    }
+    return "";
+  }
+  function rememberPaySession() {
+    if (peekResetToken()) return;
+    const sid = peekPaySession();
+    if (!sid) return;
+    try { sessionStorage.setItem(PAY_LINK_KEY, sid); } catch (e) { /* ignore */ }
+    // 記住之後把網址上的參數拿掉，重新整理時不會再跳轉
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete("pay");
+      if (u.hash && /pay=/.test(u.hash)) u.hash = "";
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* ignore */ }
+  }
+  function pendingPaySession() {
+    try { return sessionStorage.getItem(PAY_LINK_KEY) || ""; } catch (e) { return ""; }
+  }
+  function clearPaySession() {
+    try { sessionStorage.removeItem(PAY_LINK_KEY); } catch (e) { /* ignore */ }
+  }
+  /** 登入後（或已登入開啟時）決定要去哪一頁：攤商且這一檔有自己的報名 → 報名明細；否則回首頁。 */
+  function landingViewFor(u) {
+    const home = u && u.role === "admin" ? "admin-home" : "vendor-home";
+    const sid = pendingPaySession();
+    if (!sid || !u) return { name: home, params: {} };
+    if (u.role !== "vendor") { if (u.role === "admin") clearPaySession(); return { name: home, params: {} }; }
+    if (needsConsentGate(u)) return { name: home, params: {} };
+    clearPaySession();
+    if (sessionById(sid) && regFor(sid, u.id)) return { name: "vendor-reg", params: { id: sid } };
+    return { name: home, params: {} };
+  }
+
   function peekResetToken() {
     if (window.SHIGUANG_RESET_TOKEN) return String(window.SHIGUANG_RESET_TOKEN);
     try {
@@ -4915,6 +4973,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
 
   async function remoteBoot() {
+    rememberPaySession();
     state = emptyRemoteState();
     $app.innerHTML = '<div class="shell plain"><div class="boot-msg">拾光舊物市集載入中…</div></div>';
     const resetTok = peekResetToken();
@@ -4933,7 +4992,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (!res || !res.ok) { handleAuthError(res && res.error); return; }
       applySnapshot(res.snapshot);
       const u = currentUser();
-      view.name = u && u.role === "admin" ? "admin-home" : "vendor-home";
+      const land = landingViewFor(u);
+      view.name = land.name;
+      view.params = land.params;
       render();
     } catch (err) {
       remote.booted = true;
@@ -4964,7 +5025,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     setToken(res.token);
     applySnapshot(res.snapshot);
     const u = currentUser();
-    go(u && u.role === "admin" ? "admin-home" : "vendor-home");
+    const land = landingViewFor(u);
+    go(land.name, land.params);
     return true;
   }
 
@@ -5166,7 +5228,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     state.sessionUserId = user.id;
     persist();
     view.error = "";
-    go(user.role === "admin" ? "admin-home" : "vendor-home");
+    const land = landingViewFor(user);
+    go(land.name, land.params);
     return true;
   }
 
@@ -5612,13 +5675,15 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         remoteCall({ action: "recordConsent", token: remote.token, privacy: true, imagePromo: img }).then((res) => {
           if (!res || !res.ok) { view.error = (res && res.error) || "儲存失敗，請稍後再試。"; render(); return; }
           applySnapshot(res.snapshot);
-          go("vendor-home");
+          const land = landingViewFor(currentUser());
+          go(land.name, land.params);
         }).catch(() => { view.error = "連不到雲端資料庫，請稍後再試。"; render(); });
         return;
       }
       Object.assign(u, { privacyConsentAt: nowDate().toISOString(), privacyConsentVersion: PRIVACY_CONSENT_VERSION, imagePromoConsent: img });
       persist();
-      go("vendor-home");
+      const land = landingViewFor(u);
+      go(land.name, land.params);
       return;
     }
 
@@ -6277,8 +6342,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     remoteBoot();
   } else {
     state = load();
+    rememberPaySession();
     if (currentUser()) {
-      view.name = currentUser().role === "admin" ? "admin-home" : "vendor-home";
+      const land = landingViewFor(currentUser());
+      view.name = land.name;
+      view.params = land.params;
     }
     render();
   }
