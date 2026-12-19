@@ -1099,6 +1099,15 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 .member-compare .mc-list { margin: 4px 0 8px; padding-left: 1.4em; line-height: 1.7; }
 .member-compare .mc-list li { margin: 4px 0; }
 
+/* ----- 會員福利頁 ----- */
+.benefits-page .benefits-table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; }
+.benefits-page .benefits-table td[rowspan] { vertical-align: middle; }
+.benefits-page .benefits-saving { line-height: 1.7; }
+.benefits-page .benefits-list { margin: 4px 0 0; padding-left: 1.4em; line-height: 1.7; }
+.benefits-page .benefits-group h3 { margin-bottom: 4px; }
+.benefits-page .benefits-actions { margin-top: 16px; }
+.benefits-page .benefits-actions .btn { text-decoration: none; }
+
   </style>
 </head>
 <body>
@@ -2097,7 +2106,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         "<li>請務必於報名時一併提出揪團申請，若其中一位已完成報名及付款，恕無法事後補登或追溯優惠。</li>" +
       "</ul>" +
       '<p class="mc-p">歡迎大家帶著好朋友一起加入拾光，讓舊物找到新主人，也讓好朋友成為好攤友！</p>' +
-      '<button type="button" class="btn sm soft mt" data-action="go" data-to="vendor-profile" id="member-compare-btn">了解／申請加入會員</button></div>';
+      '<button type="button" class="btn sm soft mt" data-action="member-benefits" data-id="' + escapeHtml(sess ? sess.id : "") + '" id="member-compare-btn">了解／申請加入會員</button></div>';
   }
   function groupFormFieldHtml(sess, vendor, existing, isAdmin) {
     if (isAdmin || !vendor) return "";
@@ -2995,6 +3004,106 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       rulesLinkHtml() +
       changePasswordHtml() +
       tabbar("vendor", "vendor-profile") +
+    "</div>";
+  }
+
+  /* ===================== 會員福利（攤商從報名表「了解／申請加入會員」進入） ===================== */
+  /** 離開報名表前往會員福利頁前，記住這一檔與已填的內容，按「返回報名」時還原。 */
+  let benefitsReturn = null;
+  let restoreRegDraftPending = false;
+  let restoreRegDraftPendingData = null;
+  function captureRegFormDraft() {
+    const form = document.getElementById("reg-form");
+    if (!form) return null;
+    const fields = [];
+    form.querySelectorAll("input, textarea, select").forEach((el) => {
+      if (el.type === "submit" || el.type === "button" || el.type === "file") return;
+      const raffle = el.getAttribute("data-raffle-day") || "";
+      if (!el.name && !raffle) return;
+      fields.push({ name: el.name || "", raffle: raffle, type: el.type, value: el.value, checked: !!el.checked });
+    });
+    return { sessionId: form.getAttribute("data-session") || "", fields: fields, scrollY: window.scrollY || 0 };
+  }
+  function restoreRegFormDraft(draft) {
+    const form = document.getElementById("reg-form");
+    if (!form || !draft || draft.sessionId !== form.getAttribute("data-session")) return;
+    const apply = (list) => {
+      list.forEach((f) => {
+        let el = null;
+        if (f.raffle) el = form.querySelector('[data-raffle-day="' + CSS.escape(f.raffle) + '"]');
+        else if (f.name && (f.type === "radio" || f.type === "checkbox")) el = Array.from(form.querySelectorAll('[name="' + CSS.escape(f.name) + '"]')).find((x) => (x.type === "radio" || x.name === "days") ? x.value === f.value : true) || null;
+        else if (f.name) el = form.querySelector('[name="' + CSS.escape(f.name) + '"]');
+        if (!el || el.disabled) return;
+        if (f.type === "radio" || f.type === "checkbox") el.checked = f.checked;
+        else el.value = f.value;
+      });
+    };
+    apply(draft.fields.filter((f) => f.name === "area" || f.name === "days"));
+    refreshRegFormPreview();
+    apply(draft.fields.filter((f) => f.name !== "area" && f.name !== "days"));
+    refreshRegFormPreview();
+    if (draft.scrollY) window.scrollTo(0, draft.scrollY);
+  }
+  function officialLineUrl() {
+    const id = String(sys().lineId || "@246hxxgv").trim();
+    if (/^https?:\/\//i.test(id)) return id;
+    return "https://line.me/R/ti/p/" + encodeURIComponent(id.charAt(0) === "@" ? id : "@" + id).replace("%40", "@");
+  }
+  /** 這一檔各位置的單日價（室內／室外價格相同時合併成一列）。 */
+  function benefitPriceRows(sess) {
+    const rows = [];
+    if (sess) ["indoor", "outdoor"].forEach((a) => {
+      const t = dailyTable(sess, a);
+      if (!t) return;
+      const num = (v, d) => (v == null || v === "" || isNaN(Number(v)) ? d : Math.max(0, Number(v)));
+      rows.push({ area: a, nonMember: num(t.nonMember, DEFAULT_DAILY.nonMember), member: num(t.member, DEFAULT_DAILY.member), vip: num(t.vip, DEFAULT_DAILY.vip) });
+    });
+    if (!rows.length) rows.push({ area: "", nonMember: DEFAULT_DAILY.nonMember, member: DEFAULT_DAILY.member, vip: DEFAULT_DAILY.vip });
+    if (rows.length === 2 && rows[0].nonMember === rows[1].nonMember && rows[0].member === rows[1].member && rows[0].vip === rows[1].vip) return [Object.assign({}, rows[0], { area: "" })];
+    return rows;
+  }
+  function viewVendorBenefits() {
+    const ret = benefitsReturn || {};
+    const sess = ret.sessionId ? sessionById(ret.sessionId) : null;
+    const annual = memberFeeAmount();
+    const rows = benefitPriceRows(sess);
+    const showVip = rows.some((r) => r.vip !== r.member);
+    const multi = rows.length > 1;
+    const table = '<table class="fee-table benefits-table" id="benefits-fee-table"><thead><tr>' + (multi ? "<th>位置</th>" : "") +
+      '<th>身分</th><th>每天攤位費</th></tr></thead><tbody>' +
+      rows.map((r) => {
+        const pre = multi ? '<td rowspan="' + (showVip ? 3 : 2) + '">' + areaLabel(r.area) + "</td>" : "";
+        return "<tr>" + pre + "<td>非會員</td><td class=\"price\">" + money(r.nonMember) + "</td></tr>" +
+          "<tr><td>會員</td><td class=\"price\">" + money(r.member) + "</td></tr>" +
+          (showVip ? "<tr><td>VIP會員</td><td class=\"price\">" + money(r.vip) + "</td></tr>" : "");
+      }).join("") + "</tbody></table>";
+    const savingLines = rows.map((r) => {
+      const save = r.nonMember - r.member;
+      const pre = multi ? areaLabel(r.area) + "：" : "";
+      if (save <= 0) return "";
+      return '<p class="mb0 benefits-saving">' + pre + "會員年費 " + money(annual) + "，每天省 " + money(save) + "，擺 " + Math.ceil(annual / save) + " 天就回本。</p>";
+    }).filter(Boolean).join("");
+    const gd = money(groupDaily());
+    return '<div class="shell benefits-page" id="member-benefits-page">' + protoBar() +
+      topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
+      '<button type="button" class="back" data-action="benefits-back" id="benefits-back-top">← 返回報名</button>' +
+      '<h1 class="greet" id="benefits-title">會員福利</h1>' +
+      (sess ? '<p class="lead mb0">' + escapeHtml(sess.title) + "的攤位費</p>" : "") +
+      '<div class="card mt" id="benefits-fee"><h3>費用比較</h3>' + table + savingLines + "</div>" +
+      '<div class="card" id="benefits-other"><h3>其他權益</h3><ul class="benefits-list"><li>會員可以比非會員早開放報名。</li></ul></div>' +
+      '<div class="card member-compare benefits-group" id="benefits-group"><h3>揪團優惠</h3>' +
+        '<p class="mc-p">非會員邀請一位從未參加過拾光舊物市集的新朋友，共同報名同一檔活動，兩人皆可享有揪團優惠價 ' + gd + "／人／天。</p>" +
+        '<p class="mc-p"><b>⚠️ 揪團優惠注意事項：</b></p>' +
+        '<ul class="mc-list">' +
+          "<li>其中一位須為首次參加拾光舊物市集的新攤友。</li>" +
+          "<li>兩位須共同報名同一檔活動。</li>" +
+          "<li>請務必於報名時一併提出揪團申請，若其中一位已完成報名及付款，恕無法事後補登或追溯優惠。</li>" +
+        "</ul></div>" +
+      '<div class="benefits-actions" id="benefits-actions">' +
+        '<a class="btn primary block" id="benefits-line-btn" href="' + escapeHtml(officialLineUrl()) + '" target="_blank" rel="noopener">聯絡拾光官方 LINE 申請加入會員</a>' +
+        '<button type="button" class="btn block mt" data-action="benefits-back" id="benefits-back-btn">返回報名</button>' +
+      "</div>" +
+      tabbar("vendor", "vendor-home") +
     "</div>";
   }
 
@@ -5098,6 +5207,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "admin-violations": viewAdminViolations,
       "vendor-home": viewVendorHome,
       "vendor-profile": viewVendorProfile,
+      "vendor-benefits": viewVendorBenefits,
       "vendor-register": viewVendorRegister,
       "vendor-reg": viewVendorReg,
       "admin-home": viewAdminHome,
@@ -5119,6 +5229,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (slot && form) slot.setAttribute("data-area", (form.querySelector('[name="area"]:checked') || {}).value || "");
     }
     updateDayCountHint();
+    if (restoreRegDraftPending) {
+      restoreRegDraftPending = false;
+      if (view.name === "vendor-register") restoreRegFormDraft(restoreRegDraftPendingData);
+      restoreRegDraftPendingData = null;
+    }
     updatePriorityPreview();
   }
 
@@ -5892,6 +6007,25 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       persist();
       toast("已恢復示範資料");
       go("login");
+      return;
+    }
+    if (action === "member-benefits") {
+      ev.preventDefault();
+      const sid = el.getAttribute("data-id") || "";
+      benefitsReturn = { sessionId: sid, draft: captureRegFormDraft() };
+      go("vendor-benefits", { id: sid });
+      return;
+    }
+    if (action === "benefits-back") {
+      ev.preventDefault();
+      const ret = benefitsReturn;
+      if (ret && ret.sessionId && sessionById(ret.sessionId)) {
+        restoreRegDraftPending = !!ret.draft;
+        restoreRegDraftPendingData = ret.draft || null;
+        go("vendor-register", { id: ret.sessionId });
+      } else {
+        go("vendor-home");
+      }
       return;
     }
     if (action === "go") {
