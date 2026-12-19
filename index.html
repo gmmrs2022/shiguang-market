@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#5c4e40">
-  <meta name="color-scheme" content="light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="favicon.png">
   <title>拾光舊物市集</title>
+  <meta name="theme-color" content="#5c4e40">
+  <meta name="color-scheme" content="light">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
@@ -1108,6 +1108,38 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 .benefits-page .benefits-actions { margin-top: 16px; }
 .benefits-page .benefits-actions .btn { text-decoration: none; }
 
+/* t64u 第一階段：繳費期限倒數、狀態細分、已確認 */
+.pay-deadline { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fbf4e6; border: 1px solid #ecdcb8; font-size: 14px; color: #5c4e40; line-height: 1.5; }
+.pay-deadline.compact { display: inline-block; margin-top: 6px; padding: 4px 8px; font-size: 13px; }
+.pay-countdown { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: #f1e2c2; color: #7a4f12; font-weight: 700; font-size: 13px; }
+.pay-countdown.today { background: #f6d9b8; color: #8a3f00; }
+.pay-countdown.overdue { background: #f4d6d0; color: #a23b2a; }
+.reg-status-line .pay-deadline { margin-left: 6px; }
+.badge.reported { background: #e1ecf7; color: #1f5a8a; }
+.badge.confirmed { background: var(--ok-bg); color: var(--ok); border: 1px solid #cfe3d3; }
+tr.level-at-reg td { color: #5c4e40; }
+.addon-reminder { border-left: 4px solid #d39a3a; }
+.day-required { margin-top: 6px; }
+.notice-item .pay-deadline { margin: 6px 0 2px; }
+
+/* t64u 第二階段：會員申請審核、單向好友邀請與退款 */
+.mapp-box { margin-top: 12px; padding: 12px; border-radius: 12px; background: #faf6ed; border: 1px solid var(--brown-line); }
+.mapp-box .rowh { margin-bottom: 6px; }
+.ref-fields { margin-top: 12px; padding: 12px; border-radius: 12px; background: #faf6ed; border: 1px solid var(--brown-line); }
+.ref-fields h4 { margin: 0 0 6px; font-size: 16px; }
+.ref-item { padding: 12px 0; border-top: 1px solid var(--line); }
+.ref-item:first-child { border-top: 0; padding-top: 0; }
+.ref-party { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #faf8f3; border: 1px solid var(--line); font-size: 14px; }
+.ref-party .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ref-code-hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 12px; background: #fbf4e6; border: 1px solid #ecdcb8; margin: 8px 0; }
+.ref-code-hero .code { font-size: 22px; font-weight: 800; letter-spacing: 0.04em; color: var(--ink); }
+.ref-milestone { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #eef4ec; border: 1px solid #cfe3d3; font-size: 14px; color: #2d5a38; }
+.ref-filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.ref-filter-grid .full { grid-column: 1 / -1; }
+.refund-form { margin-top: 8px; padding: 10px; border-radius: 10px; background: #faf6ed; border: 1px solid var(--brown-line); }
+.refund-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.badge.warn { background: #fbe9d2; color: #8a4b08; }
+
   </style>
 </head>
 <body>
@@ -1289,6 +1321,58 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (!s) return "";
     const m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     return m ? m[1] + "/" + Number(m[2]) + "/" + Number(m[3]) : s;
+  }
+
+  /** 把日期整理成 YYYY-MM-DD。試算表若把「繳費期限」存成日期格式，可能會變成 Date 字串（例如 Sun Jan 10 2027 …）或 2027/1/10；
+   *  無法辨識時回傳空字串，畫面就不顯示期限，避免出現亂碼。 */
+  function normYmd(v) {
+    if (v == null || v === "") return "";
+    if (v instanceof Date) return isNaN(v.getTime()) ? "" : taipeiDate(v);
+    const s = String(v).trim();
+    let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:$|[T\s])/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return "";
+      return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    }
+    if (/^[A-Za-z]{3} [A-Za-z]{3} \d{1,2} \d{4}/.test(s)) {
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) return taipeiDate(dt);
+    }
+    return "";
+  }
+  function payDeadlineOf(sess) { return sess ? normYmd(sess.payDeadline) : ""; }
+  /** 台北日期的今天（示範模式可用示範時鐘）。 */
+  function todayTaipei() { return taipeiDate(nowDate()); }
+  /** 繳費期限倒數：剩餘 X 天／今天截止／已逾期 X 天 */
+  function payCountdownText(deadline) {
+    const dl = normYmd(deadline);
+    if (!dl) return "";
+    const left = dayDiffSafe(todayTaipei(), dl);
+    if (left > 0) return "剩餘 " + left + " 天";
+    if (left === 0) return "今天截止";
+    return "已逾期 " + (-left) + " 天";
+  }
+  function dayDiffSafe(a, b) {
+    const pa = String(a).split("-").map(Number), pb = String(b).split("-").map(Number);
+    return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+  }
+  /** 繳費期限＋倒數的一行。沒有設定期限時回傳空字串。 */
+  function payDeadlineLineHtml(sess, opts) {
+    const dl = payDeadlineOf(sess);
+    if (!dl) return "";
+    opts = opts || {};
+    const cd = payCountdownText(dl);
+    const left = dayDiffSafe(todayTaipei(), dl);
+    return '<div class="pay-deadline' + (opts.compact ? " compact" : "") + '" data-pay-deadline="' + dl + '">' +
+      "繳費截止日期：<b>" + escapeHtml(ymdText(dl)) + "</b>" +
+      (opts.noCountdown ? "" : ' <span class="pay-countdown' + (left < 0 ? " overdue" : left === 0 ? " today" : "") + '">' + escapeHtml(cd) + "</span>") +
+      "</div>";
+  }
+  /** 通知內文用：繳費期限與倒數（純文字）。 */
+  function payDeadlineNoticeText(sess) {
+    const dl = payDeadlineOf(sess);
+    return dl ? "繳費截止日期：" + ymdText(dl) + "（" + payCountdownText(dl) + "）" : "";
   }
 
   /** 回傳攤商「今天」的會員狀態。後台設定的 level 不會被改寫。 */
@@ -1764,6 +1848,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   function applyBreakdown(reg, sess, vendor) {
     const bd = calcBreakdown(sess, effectiveLevel(vendor), reg);
     const prev = reg.breakdown || {};
+    // 未繳費時「報名時身分」跟著目前計價身分更新；已繳費後鎖定
+    if (!regIsPaid(reg)) { reg.levelAtReg = bd.level; bd.levelAtReg = bd.level; }
+    else bd.levelAtReg = levelAtRegOf(reg) || bd.level;
     bd.priceKind = bd.level === "nonMember" ? "原價" : "會員價";
     bd.groupState = prev.groupState || "";
     if (prev.priceKind === "揪團價" && bd.level === "nonMember" && (reg.groupState === "active" || reg.groupState === "confirmed")) {
@@ -2051,8 +2138,443 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (o) return (o.memberNo ? o.memberNo + " " : "") + o.name;
     return (p.partnerNo ? p.partnerNo + " " : "") + (p.partnerName || "揪團夥伴");
   }
-  /** 攤商在某檔報名頁看到的揪團卡片 */
+
+  /* ===================== 好友邀請回饋制度（單向推薦＋人工退差額） ===================== */
+  function referralsAll() { return state.referrals || []; }
+  function referralRefundsAll() { return state.referralRefunds || []; }
+  function memberAppsAll() { return state.memberApps || []; }
+
+  function vendorHasAttendedLocal(userId) {
+    const today = todayTaipei();
+    for (let i = 0; i < (state.registrations || []).length; i++) {
+      const r = state.registrations[i];
+      if (r.vendorId !== userId) continue;
+      if (r.attended === "yes") return true;
+      if (regPaid(r) && r.attended !== "no") {
+        const s = sessionById(r.sessionId);
+        const end = s ? normYmd(s.end) : "";
+        if (end && end < today) return true;
+      }
+    }
+    for (let j = 0; j < referralsAll().length; j++) {
+      const rf = referralsAll()[j];
+      if (rf.inviterId === userId && rf.inviterAttended === "yes") return true;
+      if (rf.inviteeId === userId && rf.inviteeAttended === "yes") return true;
+    }
+    return false;
+  }
+
+  function newcomerEligibilityLocal(userId, sessionId, exceptRegId) {
+    if (REMOTE && state.referralEligibility && !sessionId && !exceptRegId) return state.referralEligibility;
+    const refs = referralsAll();
+    const hasAttended = REMOTE && state.referralEligibility ? !!state.referralEligibility.hasAttended : vendorHasAttendedLocal(userId);
+    const hasActiveInviter = refs.some((rf) => rf.inviterId === userId && rf.status !== "invalid");
+    const hasUsedNewcomer = refs.some((rf) => rf.inviteeId === userId && rf.status === "confirmed");
+    const hasReserved = refs.some((rf) => rf.inviteeId === userId && rf.status !== "invalid" && rf.status !== "confirmed" && (!exceptRegId || rf.inviteeRegId !== exceptRegId));
+    const dualSameSession = !!sessionId && refs.some((rf) => rf.sessionId === sessionId && rf.inviterId === userId && rf.status !== "invalid");
+    let reason = "";
+    if (hasAttended) reason = "您已有實際出席紀錄，不符合新攤友資格。";
+    else if (hasActiveInviter) reason = "您已有主動邀請紀錄，不符合新攤友資格。";
+    else if (hasUsedNewcomer) reason = "您已成功使用過新攤友優惠資格（終身限 1 次）。";
+    else if (dualSameSession) reason = "同一場次不可同時擔任邀請人與被邀請人。";
+    else if (hasReserved) reason = "您目前已有其他場次進行中的新攤友邀請申請，待該場結果確定後再行使用。";
+    return { eligible: !reason, reason, hasAttended, hasActiveInviter, hasUsedNewcomer, hasReserved };
+  }
+
+  function validateAndBindReferralLocal(me, sess, reg, rawNo, rawName) {
+    const no = String(rawNo || "").trim();
+    const name = String(rawName || "").trim();
+    const refs = referralsAll();
+    const existingForReg = refs.find((rf) => rf.inviteeRegId === reg.id && rf.status !== "invalid") || null;
+    if (!no && !name) {
+      reg.refInviterNo = ""; reg.refInviterName = ""; reg.referralId = "";
+      if (existingForReg && existingForReg.status !== "confirmed") {
+        existingForReg.status = "invalid";
+        existingForReg.invalidReason = "被邀請人取消填寫邀請人";
+        existingForReg.updatedAt = nowDate().toISOString();
+      }
+      return { ok: true, referral: null };
+    }
+    if (!no || !name) return { ok: false, error: "請同時填寫「邀請人會員編號」與「邀請人真實姓名」，或兩欄皆留空。" };
+    const code = normCode(no);
+    const inviter = (state.users || []).find((u) => u.role === "vendor" && (u.status || "approved") === "approved" && normCode(u.memberNo) === code);
+    if (!inviter || String(inviter.realName || "").trim() !== name) {
+      return { ok: false, error: "邀請人會員編號與真實姓名不相符" };
+    }
+    if (inviter.id === me.id) return { ok: false, error: "不可填寫自己為邀請人。" };
+    const invReg = (state.registrations || []).find((r) => r.sessionId === sess.id && r.vendorId === inviter.id && ["cancelled", "rejected"].indexOf(regFlow(r)) < 0);
+    if (!invReg) return { ok: false, error: "邀請人尚未報名本場次，或該報名已取消／未錄取。" };
+    if (refs.some((rf) => rf.sessionId === sess.id && rf.inviteeId === inviter.id && rf.status !== "invalid")) {
+      return { ok: false, error: "該邀請人在本場次已為被邀請人，同一場次不可同時兼任邀請人與被邀請人。" };
+    }
+    const elig = newcomerEligibilityLocal(me.id, sess.id, reg.id);
+    if (!elig.eligible) return { ok: false, error: elig.reason };
+    const used = refs.filter((rf) => rf.sessionId === sess.id && rf.inviterId === inviter.id && rf.status !== "invalid" && rf.inviteeRegId !== reg.id).length;
+    if (used >= 2) return { ok: false, error: "該邀請人本場次已達邀請上限（2 位）。" };
+    const stamp = nowDate().toISOString();
+    let target = existingForReg;
+    if (target && target.inviterId !== inviter.id && target.status !== "confirmed") {
+      target.status = "invalid"; target.invalidReason = "被邀請人更改邀請人"; target.updatedAt = stamp;
+      target = null;
+    }
+    const invLv = (invReg.breakdown && invReg.breakdown.levelAtReg) || effectiveLevel(inviter);
+    const myLv = effectiveLevel(me);
+    if (!target) {
+      target = {
+        id: uid("ref"), sessionId: sess.id, sessionTitle: sess.title || "",
+        inviterId: inviter.id, inviterMemberNo: inviter.memberNo || "", inviterName: inviter.realName || inviter.name || "",
+        inviterRegId: invReg.id, inviterLevelAtReg: invLv, inviterAttended: invReg.attended || "",
+        inviteeId: me.id, inviteeMemberNo: me.memberNo || "", inviteeName: me.realName || me.name || "",
+        inviteeRegId: reg.id, inviteeLevelAtReg: myLv, inviteeAttended: reg.attended || "",
+        status: "pending_review", confirmedBy: "", confirmedAt: "", invalidReason: "", note: "", createdAt: stamp, updatedAt: stamp
+      };
+      state.referrals.push(target);
+    } else {
+      Object.assign(target, { inviterRegId: invReg.id, inviterLevelAtReg: invLv, inviteeLevelAtReg: myLv, updatedAt: stamp });
+    }
+    reg.refInviterNo = inviter.memberNo || "";
+    reg.refInviterName = inviter.realName || "";
+    reg.referralId = target.id;
+    return { ok: true, referral: target };
+  }
+
+  function syncReferralStatusesLocal() {
+    if (REMOTE) return;
+    const refs = referralsAll();
+    const stamp = nowDate().toISOString();
+    refs.forEach((rf) => {
+      if (rf.status === "confirmed" || rf.status === "invalid") return;
+      const ir = regById(rf.inviterRegId);
+      const er = regById(rf.inviteeRegId);
+      const iAtt = rf.inviterAttended || (ir && ir.attended) || "";
+      const eAtt = rf.inviteeAttended || (er && er.attended) || "";
+      const irFlow = ir ? regFlow(ir) : "cancelled";
+      const erFlow = er ? regFlow(er) : "cancelled";
+      let next = rf.status, reason = "";
+      if (!er || erFlow === "cancelled") { next = "invalid"; reason = "被邀請人取消報名"; }
+      else if (erFlow === "rejected") { next = "invalid"; reason = "被邀請人未錄取"; }
+      else if (!ir || irFlow === "cancelled") { next = "invalid"; reason = "邀請人取消報名"; }
+      else if (irFlow === "rejected") { next = "invalid"; reason = "邀請人未錄取"; }
+      else if (iAtt === "no" || eAtt === "no") { next = "invalid"; reason = iAtt === "no" && eAtt === "no" ? "雙方缺席" : (iAtt === "no" ? "邀請人缺席" : "被邀請人缺席"); }
+      else if (regPaid(ir) && regPaid(er) && iAtt === "yes" && eAtt === "yes") next = "pending_confirm";
+      else if (regPaid(ir) && regPaid(er)) next = "pending_attendance";
+      else if ((irFlow === "accepted" || irFlow === "paid") && (erFlow === "accepted" || erFlow === "paid")) next = "pending_payment";
+      else next = "pending_review";
+      if (next !== rf.status || reason !== (rf.invalidReason || "")) {
+        rf.status = next; rf.invalidReason = reason; rf.inviterAttended = iAtt; rf.inviteeAttended = eAtt; rf.updatedAt = stamp;
+        if (next === "invalid" && er && !regPaid(er) && erFlow !== "cancelled" && erFlow !== "rejected") {
+          er.referralId = "";
+          const s = sessionById(er.sessionId), eu = userById(er.vendorId);
+          if (s && eu) applyBreakdown(er, s, eu);
+        }
+      }
+    });
+  }
+
+  function recalcReferralRefundLocal(sessionId, inviterId) {
+    const confirmed = referralsAll().filter((rf) => rf.sessionId === sessionId && rf.inviterId === inviterId && rf.status === "confirmed");
+    if (!confirmed.length) return null;
+    const first = confirmed[0];
+    const invReg = regById(first.inviterRegId) || {};
+    const sess = sessionById(sessionId) || {};
+    const invLv = (invReg.breakdown && invReg.breakdown.levelAtReg) || first.inviterLevelAtReg || "nonMember";
+    const invDays = new Set((invReg.days || []).map(String));
+    const unionSet = new Set();
+    confirmed.forEach((rf) => {
+      const er = regById(rf.inviteeRegId) || {};
+      (er.days || []).forEach((d) => { if (invDays.has(String(d))) unionSet.add(String(d)); });
+    });
+    const commonDays = Array.from(unionSet).sort();
+    const gd = groupDaily();
+    let suggested = 0;
+    if (invLv === "nonMember") {
+      const area = invReg.area || (sess.hasIndoor ? "indoor" : "outdoor");
+      const listDaily = invReg.breakdown && invReg.breakdown.nonMemberDaily != null ? Number(invReg.breakdown.nonMemberDaily) : (dailyTable(sess, area) ? dailyTable(sess, area).nonMember : 500);
+      suggested = Math.max(listDaily - gd, 0) * commonDays.length;
+    }
+    let existing = referralRefundsAll().find((rr) => rr.sessionId === sessionId && rr.inviterId === inviterId);
+    const stamp = nowDate().toISOString();
+    const status = existing && existing.status === "refunded" ? "refunded" : (invLv !== "nonMember" || suggested <= 0 ? "no_refund" : "pending_refund");
+    if (!existing) {
+      existing = {
+        id: "rr-" + sessionId + "-" + inviterId, sessionId, sessionTitle: sess.title || first.sessionTitle || "",
+        inviterId, inviterMemberNo: first.inviterMemberNo || "", inviterName: first.inviterName || "",
+        inviterLevelAtReg: invLv, successCount: confirmed.length, commonDays, suggestedAmount: suggested,
+        actualAmount: "", status, refundDate: "", operator: sys().adminName, note: "", updatedAt: stamp
+      };
+      state.referralRefunds.push(existing);
+    } else {
+      Object.assign(existing, { successCount: confirmed.length, commonDays, suggestedAmount: suggested, status, updatedAt: stamp });
+    }
+    return existing;
+  }
+
+  function applyInviteeGroupPrice(bd) {
+    if (!bd || bd.level !== "nonMember") return bd;
+    const gd = Math.min(groupDaily(), bd.nonMemberDaily);
+    bd.levelDaily = gd;
+    bd.discount = (bd.nonMemberDaily - gd) * bd.dayCount;
+    bd.stallFee = bd.listPrice - bd.discount;
+    bd.total = bd.stallFee + bd.addonTotal + bd.deposit;
+    bd.groupDaily = gd;
+    bd.priceKind = "揪團價";
+    return bd;
+  }
+
+  /** Item 7 統一規則文案（報名表、會員福利頁、報名明細一致） */
+  function unifiedReferralRulesHtml() {
+    const gd = money(groupDaily());
+    return '<p class="mc-p">非會員也不用擔心，我們準備了「好友邀請回饋（揪團優惠）」！</p>' +
+      '<p class="mc-p">新攤友於報名時<b>單向填寫邀請人的會員編號與真實姓名</b>，新攤友報名即享揪團價 <b>' + gd + "／人／天</b>（若該場原價低於 " + gd + " 則維持原價）。</p>" +
+      '<p class="mc-p">邀請人報名時照原身分繳費；待雙方皆錄取、完成繳費並實際到場擺攤，由主辦方確認邀請成功後，<b>非會員邀請人由主辦方人工退還共同出席日期之攤位費差額</b>（每場最多退一次，同場成功 1～2 位皆合併計算一次）；一般會員與 VIP 邀請人維持會員價並累積成功人數，不另退差額。</p>' +
+      '<p class="mc-p"><b>⚠️ 好友邀請注意事項：</b></p>' +
+      '<ul class="mc-list">' +
+        "<li>被邀請人須為首次參加拾光舊物市集的新攤友（無實際出席紀錄、無主動邀請紀錄、終身限成功使用 1 次）。</li>" +
+        "<li>雙方須共同報名同一檔活動，每位邀請人每場最多邀請 2 位新攤友。</li>" +
+        "<li>請務必於報名時一併填寫邀請人會員編號與真實姓名，恕不提供事後補登或追溯優惠。</li>" +
+      "</ul>";
+  }
+
+  /** Item 8 攤商端會員申請狀態與按鈕區塊（用於會員福利頁與我的資料） */
+  function vendorMemberAppBlockHtml(u, where) {
+    if (!u || u.role !== "vendor") return "";
+    if (isMemberLevel(u.level || "nonMember")) return "";
+    const apps = memberAppsAll().filter((a) => a.userId === u.id).sort((a, b) => String(b.appliedAt || "").localeCompare(String(a.appliedAt || "")));
+    const latest = apps[0] || null;
+    const fee = latest && latest.feeId ? (state.memberFees || []).find((f) => f.id === latest.feeId) : null;
+    let body = "";
+    if (latest && latest.status === "pending") {
+      body = '<div class="rowh"><b>會員申請狀態</b><span class="badge warn" id="mapp-status-badge">審核中</span></div>' +
+        '<p class="small mb0">已收到您的會員申請，主辦方審核通過後會寄出匯款帳戶資訊給您，匯款確認後即正式成為會員。</p>';
+    } else if (latest && latest.status === "approved") {
+      const reported = fee && fee.status === "reported";
+      body = '<div class="rowh"><b>會員申請狀態</b><span class="badge reported" id="mapp-status-badge">' + (reported ? "已回報待核帳" : "審核通過待繳費") + "</span></div>" +
+        '<p class="small">' + (reported ? "您已回報匯款資訊，主辦方核帳確認後將正式升級為會員。" : "您的會員申請已審核通過！請依匯款資訊繳納年費並填寫帳號後五碼，確認收款後即正式成為會員。") + "</p>" +
+        (where === "benefits" ? '<button type="button" class="btn primary block" data-action="go" data-to="vendor-profile" id="mapp-goto-fee-btn">前往「我的資料」填寫匯款後五碼</button>' : "");
+    } else {
+      const rejNote = latest && latest.status === "rejected" ? '<p class="small warn-inline">前次申請未通過' + (latest.note ? "（" + escapeHtml(latest.note) + "）" : "") + "，您可以重新申請。</p>" : "";
+      body = rejNote +
+        '<button type="button" class="btn primary block" data-action="apply-membership" id="' + (where === "benefits" ? "benefits-apply-btn" : "profile-apply-btn") + '">申請加入會員</button>' +
+        '<p class="hint mb0">送出申請後由主辦方審核，審核通過後會寄出匯款帳戶，匯款確認後即正式成為會員。</p>';
+    }
+    return '<div class="mapp-box" id="mapp-box-' + where + '">' + body + "</div>";
+  }
+
+  /** Item 8 後台會員申請審核卡片（放在攤商名單 → 會員費上方） */
+  function adminMemberAppsHtml() {
+    const filter = view.mappFilter || "pending";
+    const all = memberAppsAll().slice().sort((a, b) => String(b.appliedAt || "").localeCompare(String(a.appliedAt || "")));
+    const list = filter === "all" ? all : all.filter((a) => a.status === filter);
+    const opts = [["pending", "待審核"], ["approved", "審核通過待繳費"], ["completed", "已成為會員"], ["rejected", "未通過"], ["all", "全部"]];
+    const pendingCount = all.filter((a) => a.status === "pending").length;
+    const rows = list.map((a) => {
+      const u = userById(a.userId);
+      const fee = a.feeId ? (state.memberFees || []).find((f) => f.id === a.feeId) : null;
+      return '<div class="mfee-item" data-mapp="' + a.id + '">' +
+        '<div class="rowh"><b>' + escapeHtml(u ? (u.realName || u.name) : a.userId) + ' <span class="member-no">' + escapeHtml(u ? u.memberNo || "" : "") + '</span></b><span class="badge ' + (MAPP_BADGE[a.status] || "sand") + '">' + escapeHtml(MAPP_LABEL[a.status] || a.status) + "</span></div>" +
+        '<div class="small">申請時間：' + escapeHtml(formatDateTime(a.appliedAt)) + (fee ? " · 年費狀態：" + escapeHtml(MFEE_LABEL[fee.status] || fee.status) : "") + "</div>" +
+        (a.note ? '<div class="small">備註：' + escapeHtml(a.note) + "</div>" : "") +
+        (a.status === "pending" ? '<div class="actions"><button type="button" class="btn sm primary" data-action="approve-member-app" data-id="' + a.id + '">審核通過（寄匯款資訊）</button>' +
+          '<button type="button" class="btn sm danger" data-action="reject-member-app" data-id="' + a.id + '">未通過</button></div>' : "") +
+        "</div>";
+    }).join("");
+    return '<div class="card mt" id="member-app-admin"><div class="rowh"><h3>會員申請審核 ' + (pendingCount ? '<span class="badge warn">' + pendingCount + " 待審</span>" : list.length) + "</h3></div>" +
+      '<p class="hint">按「審核通過」只會寄出通過與匯款帳戶信件（尚未升級會員）；待攤商匯款並由您在下方按「確認收款（核帳）」後，才正式成為會員。</p>' +
+      '<label class="f" for="mapp-filter">篩選</label><select id="mapp-filter" data-mapp-filter>' + opts.map((o) => '<option value="' + o[0] + '"' + (filter === o[0] ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>" +
+      (rows || '<div class="empty">沒有符合的會員申請</div>') + "</div>";
+  }
+
+  /** 攤商端：我的邀請成就頁面 */
+  function viewVendorReferrals() {
+    const u = currentUser();
+    const myRefs = referralsAll().filter((rf) => rf.inviterId === u.id || rf.inviteeId === u.id)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const asInviter = myRefs.filter((rf) => rf.inviterId === u.id);
+    const confirmedCount = asInviter.filter((rf) => rf.status === "confirmed").length;
+    const pendingConfirmCount = asInviter.filter((rf) => ["pending_review", "pending_payment", "pending_attendance", "pending_confirm"].indexOf(rf.status) >= 0).length;
+    const myRefunds = referralRefundsAll().filter((rr) => rr.inviterId === u.id);
+    const totalRefunded = myRefunds.filter((rr) => rr.status === "refunded").reduce((s, rr) => s + Number(rr.actualAmount || 0), 0);
+    const today = todayTaipei();
+    const upcoming = state.sessions.filter((s) => !s.end || normYmd(s.end) >= today).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const curSess = upcoming[0] || state.sessions[0] || null;
+    const curUsed = curSess ? asInviter.filter((rf) => rf.sessionId === curSess.id && rf.status !== "invalid").length : 0;
+
+    const shareSite = String(sys().appUrl || "").trim() || (typeof location !== "undefined" ? location.href.split("?")[0].split("#")[0] : "");
+    const shareText = "歡迎一起來擺拾光舊物市集！報名時填寫我的會員編號「" + (u.memberNo || "") + "」與真實姓名「" + (u.realName || u.name || "") + "」，首次參加可享揪團優惠價 " + money(groupDaily()) + "／天！" + (shareSite ? "\n報名網址：" + shareSite : "");
+    const lineShareUrl = "https://line.me/R/msg/text/?" + encodeURIComponent(shareText);
+
+    const refRows = myRefs.map((rf) => {
+      const isInv = rf.inviterId === u.id;
+      const otherText = isInv ? ((rf.inviteeMemberNo ? rf.inviteeMemberNo + " " : "") + (rf.inviteeName || "新攤友")) : ((rf.inviterMemberNo ? rf.inviterMemberNo + " " : "") + (rf.inviterName || "邀請人"));
+      return '<div class="ref-item" data-ref="' + rf.id + '">' +
+        '<div class="rowh"><b>' + escapeHtml(rf.sessionTitle || rf.sessionId) + '</b><span class="badge ' + (REFST_BADGE[rf.status] || "sand") + '">' + escapeHtml(REFST_LABEL[rf.status] || rf.status) + "</span></div>" +
+        '<div class="small">角色：' + (isInv ? "邀請人 → 被邀請人 " : "被邀請人（新攤友）← 邀請人 ") + "<b>" + escapeHtml(otherText) + "</b></div>" +
+        (rf.status === "invalid" && rf.invalidReason ? '<div class="small warn-inline">未成立原因：' + escapeHtml(rf.invalidReason) + "</div>" : "") +
+        "</div>";
+    }).join("");
+
+    const refundRows = myRefunds.map((rr) => {
+      return '<div class="ref-item" data-refund="' + rr.id + '">' +
+        '<div class="rowh"><b>' + escapeHtml(rr.sessionTitle || rr.sessionId) + '</b><span class="badge ' + (REFUNDST_BADGE[rr.status] || "sand") + '">' + escapeHtml(REFUNDST_LABEL[rr.status] || rr.status) + "</span></div>" +
+        '<div class="small">成功人數：' + rr.successCount + " 位 · 共同出席日：" + escapeHtml((rr.commonDays || []).map(ymdText).join("、") || "—") + "</div>" +
+        '<div class="small">建議退款：' + money(rr.suggestedAmount || 0) + (rr.status === "refunded" ? " · 實退金額：<b>" + money(rr.actualAmount || 0) + "</b>（" + escapeHtml(ymdText(rr.refundDate)) + "）" : "") + "</div>" +
+        (rr.note ? '<div class="small">備註：' + escapeHtml(rr.note) + "</div>" : "") +
+        "</div>";
+    }).join("");
+
+    return '<div class="shell" id="vendor-referrals-page">' + protoBar() +
+      topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
+      '<button type="button" class="back" data-action="go" data-to="vendor-profile">← 回到我的資料</button>' +
+      '<h1 class="greet" style="font-size:26px">我的邀請成就</h1>' +
+      '<p class="lead">邀請首次參加拾光的新攤友同場擺攤，雙方確認出席後累積成就，非會員邀請人另享人工退差額回饋。</p>' +
+      '<div class="card" id="ref-my-code-card"><h3>我的會員編號</h3>' +
+        '<div class="ref-code-hero"><span class="code" id="ref-my-member-no">' + escapeHtml(u.memberNo || "尚無編號") + '</span>' +
+          '<button type="button" class="btn sm primary" id="copy-member-no-btn" data-action="copy-member-no" data-code="' + escapeHtml(u.memberNo || "") + '">複製編號</button></div>' +
+        '<p class="hint">請新攤友於報名時填寫您的會員編號與真實姓名（<b>' + escapeHtml(u.realName || u.name || "") + "</b>）。每場最多可邀請 2 位新攤友。</p>" +
+        '<a class="btn sm soft block" id="share-line-ref-btn" href="' + escapeHtml(lineShareUrl) + '" target="_blank" rel="noopener">透過 LINE 分享給好友</a>' +
+      "</div>" +
+      '<div class="stats mt" id="ref-stats">' +
+        '<div class="stat"><div class="l">本場已邀請</div><div class="v" id="ref-stat-cur">' + curUsed + " / 2 位</div></div>" +
+        '<div class="stat"><div class="l">進行中／待確認</div><div class="v" id="ref-stat-pending">' + pendingConfirmCount + "</div></div>" +
+        '<div class="stat"><div class="l">累積成功</div><div class="v" id="ref-stat-confirmed">' + confirmedCount + " 位</div></div>" +
+        '<div class="stat"><div class="l">已退總額</div><div class="v" id="ref-stat-refunded">' + money(totalRefunded) + "</div></div>" +
+      "</div>" +
+      '<div class="ref-milestone" id="ref-milestone-note">🎉 <b>累積邀請成就：</b>目前已成功 ' + confirmedCount + " 位。<b>滿 30 位獎勵規劃中</b>，敬請期待！</div>" +
+      '<div class="card mt" id="ref-history-card"><h3>歷史邀請明細</h3>' + (refRows || '<div class="empty">目前還沒有好友邀請紀錄</div>') + "</div>" +
+      '<div class="card mt" id="ref-refund-card"><h3>我的差額退款紀錄</h3>' + (refundRows || '<div class="empty">目前沒有退款紀錄</div>') + "</div>" +
+      tabbar("vendor", "vendor-profile") +
+    "</div>";
+  }
+
+  /** 主辦方：好友邀請與退款管理頁 */
+  function viewAdminReferrals() {
+    const fSess = (view.params && (view.params.sessionId || view.params.id)) || view.refFilterSess || "all";
+    const fStatus = view.refFilterStatus || "all";
+    const fQ = (view.refFilterQ || "").trim().toLowerCase();
+
+    const refsAll = referralsAll().slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const refs = refsAll.filter((rf) => {
+      if (fSess !== "all" && rf.sessionId !== fSess) return false;
+      if (fStatus !== "all" && rf.status !== fStatus) return false;
+      if (fQ) {
+        const hay = [rf.sessionTitle, rf.inviterMemberNo, rf.inviterName, rf.inviteeMemberNo, rf.inviteeName, REFST_LABEL[rf.status]].join(" ").toLowerCase();
+        if (!hay.includes(fQ)) return false;
+      }
+      return true;
+    });
+
+    const refundsAll = referralRefundsAll().slice().sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+    const refunds = refundsAll.filter((rr) => {
+      if (fSess !== "all" && rr.sessionId !== fSess) return false;
+      if (fQ) {
+        const hay = [rr.sessionTitle, rr.inviterMemberNo, rr.inviterName, REFUNDST_LABEL[rr.status]].join(" ").toLowerCase();
+        if (!hay.includes(fQ)) return false;
+      }
+      return true;
+    });
+
+    const attLabel = (v) => v === "yes" ? "已到場" : v === "no" ? "缺席" : "未標記";
+    const regSummary = (regId) => {
+      const r = regById(regId);
+      if (!r) return "無報名資料";
+      return flowInfo(regFlow(r)).label + " · " + (regPaid(r) ? "已繳費" : "未繳費") + " · " + ((r.days || []).map(ymdText).join("、") || "—");
+    };
+
+    const refRows = refs.map((rf) => {
+      const ir = regById(rf.inviterRegId), er = regById(rf.inviteeRegId);
+      const bothPaid = ir && er && regPaid(ir) && regPaid(er);
+      const canConfirm = rf.status !== "confirmed" && rf.status !== "invalid" && bothPaid && rf.inviterAttended === "yes" && rf.inviteeAttended === "yes";
+      const locked = rf.status === "confirmed";
+      return '<div class="ref-item" data-ref="' + rf.id + '">' +
+        '<div class="rowh"><b>' + escapeHtml(rf.sessionTitle || rf.sessionId) + '</b><span class="badge ' + (REFST_BADGE[rf.status] || "sand") + '">' + escapeHtml(REFST_LABEL[rf.status] || rf.status) + "</span></div>" +
+        '<div class="ref-party">' +
+          '<div><b>邀請人：</b>' + escapeHtml((rf.inviterMemberNo || "") + " " + (rf.inviterName || "")) + "（報名時：" + escapeHtml(levelLabel(rf.inviterLevelAtReg || "nonMember")) + "）</div>" +
+          '<div class="small">' + escapeHtml(regSummary(rf.inviterRegId)) + " · 出席：<b>" + attLabel(rf.inviterAttended) + "</b></div>" +
+          (!locked ? '<div class="actions">' +
+            '<button type="button" class="btn sm ' + (rf.inviterAttended === "yes" ? "primary" : "soft") + '" data-action="ref-att" data-id="' + rf.id + '" data-party="inviter" data-att="yes">邀請人已到場</button>' +
+            '<button type="button" class="btn sm ' + (rf.inviterAttended === "no" ? "danger" : "soft") + '" data-action="ref-att" data-id="' + rf.id + '" data-party="inviter" data-att="no">邀請人缺席</button>' +
+          "</div>" : "") +
+        "</div>" +
+        '<div class="ref-party">' +
+          '<div><b>被邀請人（新攤友）：</b>' + escapeHtml((rf.inviteeMemberNo || "") + " " + (rf.inviteeName || "")) + "</div>" +
+          '<div class="small">' + escapeHtml(regSummary(rf.inviteeRegId)) + " · 出席：<b>" + attLabel(rf.inviteeAttended) + "</b></div>" +
+          (!locked ? '<div class="actions">' +
+            '<button type="button" class="btn sm ' + (rf.inviteeAttended === "yes" ? "primary" : "soft") + '" data-action="ref-att" data-id="' + rf.id + '" data-party="invitee" data-att="yes">新攤友已到場</button>' +
+            '<button type="button" class="btn sm ' + (rf.inviteeAttended === "no" ? "danger" : "soft") + '" data-action="ref-att" data-id="' + rf.id + '" data-party="invitee" data-att="no">新攤友缺席</button>' +
+          "</div>" : "") +
+        "</div>" +
+        (rf.status === "invalid" && rf.invalidReason ? '<div class="small warn-inline mt">未成立原因：' + escapeHtml(rf.invalidReason) + "</div>" : "") +
+        (rf.status === "confirmed" ? '<div class="small mt">確認時間：' + escapeHtml(formatDateTime(rf.confirmedAt)) + " · 確認人：" + escapeHtml(rf.confirmedBy || "") + "</div>" : "") +
+        (!locked ? '<div class="actions mt">' +
+          '<button type="button" class="btn sm primary" data-action="ref-confirm" data-id="' + rf.id + '"' + (canConfirm ? "" : " disabled") + '>確認邀請成功</button>' +
+          (rf.status !== "invalid" ? '<button type="button" class="btn sm danger" data-action="ref-invalidate" data-id="' + rf.id + '">標記未成立</button>' : "") +
+        "</div>" : "") +
+        "</div>";
+    }).join("");
+
+    const refundRows = refunds.map((rr) => {
+      const canMark = rr.status === "pending_refund";
+      return '<div class="ref-item" data-refund="' + rr.id + '">' +
+        '<div class="rowh"><b>' + escapeHtml((rr.inviterMemberNo || "") + " " + (rr.inviterName || "")) + '</b><span class="badge ' + (REFUNDST_BADGE[rr.status] || "sand") + '">' + escapeHtml(REFUNDST_LABEL[rr.status] || rr.status) + "</span></div>" +
+        '<div class="small">' + escapeHtml(rr.sessionTitle || rr.sessionId) + " · 報名時身分：" + escapeHtml(levelLabel(rr.inviterLevelAtReg || "nonMember")) + " · 成功 " + rr.successCount + " 位</div>" +
+        '<div class="small">共同出席日期：' + escapeHtml((rr.commonDays || []).map(ymdText).join("、") || "—") + " · 建議退款：<b>" + money(rr.suggestedAmount || 0) + "</b></div>" +
+        (rr.status === "refunded" ? '<div class="small">實退金額：<b>' + money(rr.actualAmount || 0) + "</b> · 退款日期：" + escapeHtml(ymdText(rr.refundDate)) + (rr.note ? " · 備註：" + escapeHtml(rr.note) : "") + "</div>" : "") +
+        (canMark ? '<form data-action="mark-ref-refund" data-id="' + rr.id + '" class="refund-form">' +
+          '<div class="row2">' +
+            '<div><label class="mini" for="ra-' + rr.id + '">實退金額（NT$）</label><input id="ra-' + rr.id + '" name="actualAmount" type="number" min="0" step="1" value="' + escapeHtml(String(rr.suggestedAmount || 0)) + '"></div>' +
+            '<div><label class="mini" for="rd-' + rr.id + '">退款日期</label><input id="rd-' + rr.id + '" name="refundDate" type="date" value="' + escapeHtml(todayTaipei()) + '"></div>' +
+          "</div>" +
+          '<label class="mini" for="rn-' + rr.id + '">備註（選填）</label><input id="rn-' + rr.id + '" name="note" type="text" maxlength="200" placeholder="例如：現場退現金／匯款">' +
+          '<button type="submit" class="btn sm primary block mt">標記已退款</button></form>' : "") +
+        "</div>";
+    }).join("");
+
+    const sessOpts = [['all', '全部場次']].concat(state.sessions.map((s) => [s.id, s.title]));
+    const stOpts = [['all', '全部狀態'], ['pending_review', '待審核'], ['pending_payment', '待繳費'], ['pending_attendance', '待到場'], ['pending_confirm', '待確認'], ['confirmed', '成功'], ['invalid', '未成立']];
+
+    return '<div class="shell admin" id="admin-referrals-page">' + protoBar() +
+      topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
+      '<button type="button" class="back" data-action="go" data-to="admin-home">← 回到總覽</button>' +
+      '<h1 class="greet" style="font-size:26px">好友邀請與退款</h1>' +
+      '<p class="lead">核對雙方錄取、繳費與實際到場紀錄，確認邀請成功後管理非會員邀請人的人工退差額（每場最多退一次）。</p>' +
+      '<div class="card">' +
+        '<div class="ref-filter-grid">' +
+          '<div><label class="mini" for="ref-f-sess">場次</label><select id="ref-f-sess" data-ref-filter="sess">' + sessOpts.map((o) => '<option value="' + escapeHtml(o[0]) + '"' + (fSess === o[0] ? " selected" : "") + ">" + escapeHtml(o[1]) + "</option>").join("") + "</select></div>" +
+          '<div><label class="mini" for="ref-f-status">狀態</label><select id="ref-f-status" data-ref-filter="status">' + stOpts.map((o) => '<option value="' + escapeHtml(o[0]) + '"' + (fStatus === o[0] ? " selected" : "") + ">" + escapeHtml(o[1]) + "</option>").join("") + "</select></div>" +
+          '<div class="full"><label class="mini" for="ref-f-q">搜尋會員編號或姓名</label><input id="ref-f-q" type="search" data-ref-filter="q" value="' + escapeHtml(view.refFilterQ || "") + '" placeholder="輸入會員編號或姓名"></div>' +
+        "</div>" +
+      "</div>" +
+      '<div class="card mt" id="admin-ref-list"><h3>好友邀請紀錄（' + refs.length + " 筆）</h3>" + (refRows || '<div class="empty">沒有符合的好友邀請紀錄</div>') + "</div>" +
+      '<div class="card mt" id="admin-refund-list"><h3>邀請退款紀錄（' + refunds.length + " 筆）</h3>" + (refundRows || '<div class="empty">目前沒有退款紀錄</div>') + "</div>" +
+      tabbar("admin", "admin-home") +
+    "</div>";
+  }
+
+  /** 攤商在某檔報名明細看到的單向好友邀請狀態卡片 */
   function vendorGroupCardHtml(sess, reg, u) {
+    const mine = referralsAll().filter((rf) => rf.sessionId === sess.id && (rf.inviterId === u.id || rf.inviteeId === u.id));
+    const asInvitee = mine.find((rf) => rf.inviteeId === u.id && rf.status !== "invalid") || mine.find((rf) => rf.inviteeId === u.id);
+    const asInviter = mine.filter((rf) => rf.inviterId === u.id && rf.status !== "invalid");
+    let body = "";
+    if (asInvitee) {
+      body += '<div class="grp-line" id="reg-ref-invitee">您是本場<b>被邀請的新攤友</b> · 邀請人：<b>' + escapeHtml((asInvitee.inviterMemberNo ? asInvitee.inviterMemberNo + " " : "") + (asInvitee.inviterName || "")) + '</b> · 狀態：<span class="badge ' + (REFST_BADGE[asInvitee.status] || "sand") + '">' + escapeHtml(REFST_LABEL[asInvitee.status] || asInvitee.status) + "</span>" +
+        (asInvitee.status === "invalid" && asInvitee.invalidReason ? "（" + escapeHtml(asInvitee.invalidReason) + "）" : "") + "</div>";
+    }
+    if (asInviter.length) {
+      body += '<div class="grp-line" id="reg-ref-inviter">您是本場<b>邀請人</b>（已邀請 ' + asInviter.length + " / 2 位）：" +
+        asInviter.map((rf) => escapeHtml((rf.inviteeMemberNo ? rf.inviteeMemberNo + " " : "") + (rf.inviteeName || "")) + "（" + escapeHtml(REFST_LABEL[rf.status] || rf.status) + "）").join("、") + "</div>";
+    }
+    const myRefund = referralRefundsAll().find((rr) => rr.sessionId === sess.id && rr.inviterId === u.id);
+    if (myRefund) {
+      body += '<div class="grp-line">本場回饋退款狀態：<span class="badge ' + (REFUNDST_BADGE[myRefund.status] || "sand") + '">' + escapeHtml(REFUNDST_LABEL[myRefund.status] || myRefund.status) + "</span>" +
+        (myRefund.suggestedAmount ? "（建議退款 " + money(myRefund.suggestedAmount) + "）" : "") + "</div>";
+    }
+    const share = u.memberNo ? '<div class="grp-share mt" id="my-invite-code">您的會員編號：<b>' + escapeHtml(u.memberNo) + '</b>（真實姓名：<b>' + escapeHtml(u.realName || u.name || "") + '</b>）。邀請首次參加拾光的新攤友報名同一檔並填寫您的會員編號與真實姓名，新攤友享揪團價 ' + money(groupDaily()) + '／天；雙方錄取、繳費並實際到場確認後，非會員邀請人由主辦方人工退還共同出席日之差額（每場最多退一次），一般會員／VIP 則累積成功人數。' +
+      '<div class="actions mt"><button type="button" class="btn sm primary" data-action="go" data-to="vendor-referrals" id="open-ref-ach-from-reg">查看我的邀請成就</button></div></div>' : "";
+    if (!body && !share) return "";
+    return '<div class="card grp-card" id="group-card"><h3>好友邀請回饋（揪團優惠）</h3>' + body + share + "</div>";
+  }
+  function _legacyVendorGroupCardHtml_unused(sess, reg, u) {
     const mine = groupPairsAll().filter((p) => p.sessionId === sess.id && (p.inviterId === u.id || p.friendId === u.id) && p.status !== "cancelled");
     const waiting = groupWaiting().filter((w) => w.regId === reg.id);
     const asFriend = mine.find((p) => p.friendId === u.id);
@@ -2091,34 +2613,40 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   /** 報名表：非會員的會員比較 */
   function memberCompareHtml(vendor, sess) {
     if (!vendor || vendor.role !== "vendor" || effectiveLevel(vendor) !== "nonMember") return "";
-    const paras = [
-      "我們希望將更多的心力與資源，投入在認同拾光理念、願意共同遵守市集規範的好朋友身上，讓好朋友成為長期陪伴我們的好攤友！",
-      "因此，本系統將採用會員分級制度，不同會員層級將享有不同的報名費用與專屬權益。",
-      "非會員也不用擔心，我們特別準備了「揪團優惠」！",
-      "只要每次邀請一位從未參加過拾光舊物市集的新朋友，共同報名同一檔活動，兩人皆可享有揪團優惠價 NT$400／人／天。",
-    ];
     return '<div class="member-compare" id="member-compare"><div class="mc-title"><b>｜會員分級制度與揪團優惠｜</b></div>' +
-      paras.map((t) => '<p class="mc-p">' + escapeHtml(t) + "</p>").join("") +
-      '<p class="mc-p"><b>⚠️ 揪團優惠注意事項：</b></p>' +
-      '<ul class="mc-list">' +
-        "<li>其中一位須為首次參加拾光舊物市集的新攤友。</li>" +
-        "<li>兩位須共同報名同一檔活動。</li>" +
-        "<li>請務必於報名時一併提出揪團申請，若其中一位已完成報名及付款，恕無法事後補登或追溯優惠。</li>" +
-      "</ul>" +
+      '<p class="mc-p">我們希望將更多的心力與資源，投入在認同拾光理念、願意共同遵守市集規範的好朋友身上，讓好朋友成為長期陪伴我們的好攤友！</p>' +
+      '<p class="mc-p">因此，本系統將採用會員分級制度，不同會員層級將享有不同的報名費用與專屬權益。</p>' +
+      unifiedReferralRulesHtml() +
       '<p class="mc-p">歡迎大家帶著好朋友一起加入拾光，讓舊物找到新主人，也讓好朋友成為好攤友！</p>' +
       '<button type="button" class="btn sm soft mt" data-action="member-benefits" data-id="' + escapeHtml(sess ? sess.id : "") + '" id="member-compare-btn">了解／申請加入會員</button></div>';
   }
   function groupFormFieldHtml(sess, vendor, existing, isAdmin) {
     if (isAdmin || !vendor) return "";
-    if (existing && existing.inviteCode) return "";
-    if (groupEverAttended(vendor.id, existing && existing.id)) return "";
-    return '<label class="f" for="reg-invite">揪團邀請碼（選填，邀請您的朋友的會員編號）</label>' +
-      '<input id="reg-invite" name="inviteCode" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="例如 SG-0002">' +
-      '<p class="hint">沒參加過拾光的新朋友，和邀請人報名同一檔並填對方的會員編號，雙方錄取後可用揪團價。</p>' +
-      '<p class="hint" id="reg-invite-paid-note"><b>想兩人同享揪團價，請在繳費前完成填寫；邀請人若已繳費恕不退差額，新朋友仍享揪團價。</b></p>';
+    const locked = existing && regIsPaid(existing);
+    const elig = newcomerEligibilityLocal(vendor.id, sess.id, existing && existing.id);
+    if (!elig.eligible) {
+      return '<div class="ref-fields" id="ref-ineligible-note"><h4>好友邀請回饋</h4><p class="small mb0">' + escapeHtml(elig.reason) + '您仍可分享自己的會員編號（<b>' + escapeHtml(vendor.memberNo || "") + "</b>）邀請新攤友同場擺攤（每場最多 2 位）。</p></div>";
+    }
+    const curNo = existing ? (existing.refInviterNo || "") : "";
+    const curName = existing ? (existing.refInviterName || "") : "";
+    return '<div class="ref-fields" id="ref-fields-box"><h4>好友邀請（新攤友選填）</h4>' +
+      '<label class="f" for="ref-inviter-no">邀請人會員編號（選填）</label>' +
+      '<input id="ref-inviter-no" name="refInviterNo" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="例如 SG-0001" value="' + escapeHtml(curNo) + '"' + (locked ? " disabled" : "") + ">" +
+      '<label class="f" for="ref-inviter-name">邀請人真實姓名（選填）</label>' +
+      '<input id="ref-inviter-name" name="refInviterName" type="text" maxlength="20" autocomplete="off" placeholder="請填寫邀請人的真實姓名" value="' + escapeHtml(curName) + '"' + (locked ? " disabled" : "") + ">" +
+      '<p class="hint mb0">若有邀請人邀您同場參加，請於報名時同時填寫邀請人的會員編號與真實姓名（兩欄皆留空則照一般報名）。報名即享揪團價 ' + money(groupDaily()) + "／天；恕不事後補登。</p></div>";
   }
-  /** 主辦方：某檔的揪團配對 */
+  /** 主辦方：某檔的好友邀請與退款摘要卡片 */
   function adminGroupPairsHtml(sess) {
+    const list = referralsAll().filter((rf) => rf.sessionId === sess.id);
+    const pending = list.filter((rf) => ["pending_review", "pending_payment", "pending_attendance", "pending_confirm"].indexOf(rf.status) >= 0).length;
+    const confirmed = list.filter((rf) => rf.status === "confirmed").length;
+    const refunds = referralRefundsAll().filter((rr) => rr.sessionId === sess.id && rr.status === "pending_refund").length;
+    return '<div class="card mt" id="admin-session-ref-card"><div class="rowh"><h3>好友邀請與退款（' + list.length + ' 筆）</h3>' +
+      '<button type="button" class="btn sm primary" data-action="go" data-to="admin-referrals" data-id="' + escapeHtml(sess.id) + '">管理邀請與退款</button></div>' +
+      '<p class="small mb0">進行中／待確認：' + pending + " 筆 · 已確認成功：" + confirmed + " 筆 · 待退款：" + refunds + " 筆</p></div>";
+  }
+  function _legacyAdminGroupPairsHtml_unused(sess) {
     const pairs = groupPairsAll().filter((p) => p.sessionId === sess.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
     const waiting = groupWaiting().filter((w) => w.sessionId === sess.id);
     const name = (id) => { const x = userById(id); return x ? (x.memberNo ? x.memberNo + " " : "") + x.name : id; };
@@ -2436,6 +2964,36 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (!state.settings.feesProvisional) return "";
     return '<span class="badge temp">暫定</span>';
   }
+  function regIsPaid(r) { return !!r && (regFlow(r) === "paid" || r.status === "paid"); }
+  /** 已繳費的報名：費用已確認，不再顯示「暫定」。 */
+  function feeMarkFor(r) {
+    if (regIsPaid(r)) return '<span class="badge confirmed" id="fee-confirmed">已確認</span>';
+    return tempMark();
+  }
+
+  /* ----- 報名時身分（鎖定，不隨之後的會員升級／到期改變） ----- */
+  const LEVEL_IDS = ["nonMember", "member", "vip"];
+  const regLevelText = (id) => (id === "nonMember" ? "非會員" : id === "member" ? "一般會員" : id === "vip" ? "VIP" : "");
+  function levelFromColumn(v) {
+    v = String(v == null ? "" : v).trim();
+    if (LEVEL_IDS.indexOf(v) >= 0) return v;
+    if (v === "非會員") return "nonMember";
+    if (v === "會員" || v === "一般會員") return "member";
+    if (v === "VIP" || v === "VIP會員") return "vip";
+    return "";
+  }
+  /** 舊資料沒有「報名時身分」時，從當時存下的費用明細推回。 */
+  function levelAtRegOf(r) {
+    if (!r) return "";
+    const col = levelFromColumn(r.levelAtReg);
+    if (col) return col;
+    const bd = r.breakdown || {};
+    if (LEVEL_IDS.indexOf(bd.levelAtReg) >= 0) return bd.levelAtReg;
+    if (LEVEL_IDS.indexOf(bd.level) >= 0) return bd.level;
+    if (bd.priceKind === "原價" || bd.priceKind === "揪團價") return "nonMember";
+    if (bd.priceKind === "會員價") return "member";
+    return "";
+  }
 
   function icon(name) {
     const icons = {
@@ -2489,7 +3047,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     const me = currentUser();
     const dots = {};
     if (me && role === "vendor") dots["vendor-notices"] = unreadCount(me);
-    if (me && role === "admin") dots["admin-vendors"] = allVendorAccounts().filter((u) => u.status === "pending").length + (state.renewals || []).filter((r) => r.status === "pending").length;
+    if (me && role === "admin") dots["admin-vendors"] = allVendorAccounts().filter((u) => u.status === "pending").length + (state.renewals || []).filter((r) => r.status === "pending").length + (state.memberApps || []).filter((a) => a.status === "pending").length;
     if (me && role === "admin") dots["admin-sessions"] = state.registrations.filter((r) => regFlow(r) === "pending").length;
     return '<nav class="tabbar" aria-label="主要選單"><div class="in">' +
       items.map((it) => '<button type="button" data-action="go" data-to="' + it.id + '" class="' + (current === it.id ? "on" : "") + '">' +
@@ -2497,7 +3055,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "</div></nav>";
   }
 
-  function breakdownHtml(bd) {
+  function breakdownHtml(bd, reg) {
+    const locked = regIsPaid(reg);
     const level = levelLabel(bd.level);
     const rows = [];
     const pk = bd.priceKind || (bd.level === "nonMember" ? "原價" : "會員價");
@@ -2508,8 +3067,12 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     } else if (bd.discount > 0) {
       rows.push('<tr class="minus"><td>' + escapeHtml(level) + "折扣（（" + bd.nonMemberDaily + "−" + bd.levelDaily + "）× " + bd.dayCount + " 天）</td><td>−" + money(bd.discount) + "</td></tr>");
     } else {
-      const lvShown = hideNonMemberForVendor() && bd.level === "nonMember" ? "" : level;
-      rows.push('<tr class="muted"><td>會員折扣' + (lvShown ? "（目前為" + escapeHtml(lvShown) + "）" : "") + "</td><td>" + money(0) + "</td></tr>");
+      if (locked) {
+        rows.push('<tr class="muted"><td>會員折扣</td><td>' + money(0) + "</td></tr>");
+      } else {
+        const lvShown = hideNonMemberForVendor() && bd.level === "nonMember" ? "" : level;
+        rows.push('<tr class="muted"><td>會員折扣' + (lvShown ? "（目前為" + escapeHtml(lvShown) + "）" : "") + "</td><td>" + money(0) + "</td></tr>");
+      }
     }
     if (bd.addonLines.length) {
       bd.addonLines.forEach((line) => {
@@ -2523,13 +3086,15 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       rows.push('<tr class="muted"><td>加租設備</td><td>' + money(0) + "</td></tr>");
     }
     rows.push("<tr><td>保證金（每檔一次）</td><td>" + money(bd.deposit) + "</td></tr>");
-    rows.push('<tr class="sum"><td>應繳總額</td><td>' + money(bd.total) + "</td></tr>");
+    const atReg = locked ? levelAtRegOf(reg) : "";
+    if (atReg) rows.push('<tr class="level-at-reg" id="level-at-reg"><td>報名時身分</td><td>' + escapeHtml(regLevelText(atReg)) + "</td></tr>");
+    rows.push('<tr class="sum"><td>' + (locked ? "繳費總額" : "應繳總額") + "</td><td>" + money(locked && reg.amount != null ? reg.amount : bd.total) + "</td></tr>");
     const gs = bd.groupState || "";
     const gnote = gs === "review" ? '<p class="hint" id="group-note">揪團配對中：雙方都錄取後才套用揪團價，目前以' + escapeHtml(pk) + "顯示。</p>"
       : gs === "pending" ? '<p class="hint" id="group-note">已填邀請碼，等待邀請人報名這一檔。</p>'
       : gs === "lost" ? '<p class="hint" id="group-note">揪團未成立或已失效，以' + escapeHtml(pk) + "計。</p>" : "";
     return '<div class="breakdown" id="fee-breakdown">' + gnote +
-      "<h3>費用明細 " + tempMark() + "</h3>" +
+      "<h3>費用明細 " + (reg ? feeMarkFor(reg) : tempMark()) + "</h3>" +
       '<p class="formula">原價攤位費 − 會員折扣 ＋ 加租設備 ＋ 保證金 ＝ 應繳總額。加租與保證金每檔計一次，不乘天數。</p>' +
       "<table><tbody>" + rows.join("") + "</tbody></table></div>";
   }
@@ -2681,6 +3246,15 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     return '<div class="member-notice">' + escapeHtml(vendorMembershipTodayText(vendor) + "。會員期間：" + membershipPeriodText(vendor) + "。") + "</div>";
   }
 
+  /** 先前報名勾選的加租設備名稱（含特殊加購）。 */
+  function keptAddonLabels(sess, reg) {
+    const out = [];
+    const addons = (reg && reg.addons) || {};
+    ADDONS.forEach((def) => { if (Number(addons[def.id] || 0) > 0) out.push(def.label + (def.qtyType === "qty" && Number(addons[def.id]) > 1 ? " × " + Number(addons[def.id]) : "")); });
+    if (Number((reg && reg.specialAddon) || 0) > 0) out.push("特殊加購");
+    return out;
+  }
+
   function registrationForm(sess, vendor, existing, opts) {
     opts = opts || {};
     const isAdmin = !!opts.admin;
@@ -2711,12 +3285,18 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         formatDate(d) + "</label>"
       ).join("") +
       "</div>" +
-      '<p class="hint">可只選一天或兩天都選。攤位費按天數計算，加租與保證金每檔只收一次。</p>';
+      '<p class="hint">可只選一天或兩天都選。攤位費按天數計算，加租與保證金每檔只收一次。</p>' +
+      '<p class="err day-required" id="day-required-err" role="alert" hidden>請至少勾選一天參加日期</p>';
 
     const specialOn = existing ? !!existing.specialAddon : false;
     const goods = existing ? (existing.goods || "") : "";
     const note = existing ? (existing.note || "") : "";
     const raffleValues = raffleInitialValues(existing);
+    const reRegister = !isAdmin && !!existing && ["cancelled", "rejected"].indexOf(regFlow(existing)) >= 0;
+    const keptAddons = reRegister ? keptAddonLabels(sess, existing) : [];
+    const addonReminder = keptAddons.length
+      ? '<div class="member-notice addon-reminder" id="reregister-addon-reminder" role="status">提醒：您先前取消此場次時有勾選加租設備（' + escapeHtml(keptAddons.join("、")) + "），系統已帶入先前的選項，送出前請再次確認是否仍需加租。</div>"
+      : "";
     const bd = calcBreakdown(sess, effectiveLevel(vendor), { area, days: selectedDays, addons: addons, specialAddon: specialOn ? 1 : 0 });
     const vendorPick = isAdmin && !existing
       ? '<label class="f" for="reg-vendor">攤商</label>' +
@@ -2742,13 +3322,14 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       '<div class="raffle-block" id="raffle-block"><div class="f" id="raffle-title">活動品調查（市集活動抽獎用）（選填）</div>' +
       '<div id="raffle-slot" data-memo="' + escapeHtml(JSON.stringify(raffleValues)) + '">' + raffleInputsHtml(selectedDays, raffleValues, locked) + "</div>" +
       '<p class="hint" id="raffle-hint">每次拾光舊物市集會請攤商提供物品作為現場活動抽獎用。請勿提供與使用尺寸相關的物品（例如衣服：若提供 S 號衣服，抽到的人非此尺碼就無法使用）。</p></div>' +
+      addonReminder +
       '<label class="f">加租項目</label>' +
       '<div id="addon-slot">' + addonListHtml(sess, area, addons, locked) + "</div>" +
       '<div id="special-slot">' + specialBoxHtml(sess, specialOn, locked) + "</div>" +
       '<label class="f" for="reg-note">備註</label>' +
       '<textarea id="reg-note" name="reg-note" rows="3" maxlength="400" placeholder="想跟主辦方說的話，選填" ' + (locked ? "disabled " : "") + ">" + escapeHtml(note) + "</textarea>" +
       groupFormFieldHtml(sess, vendor, existing, isAdmin) +
-      '<div id="breakdown-slot">' + breakdownHtml(bd) + "</div>" +
+      '<div id="breakdown-slot">' + breakdownHtml(bd, existing) + "</div>" +
       (existing && existing.submittedAt ? '<p class="small mt">填寫時間：' + escapeHtml(formatDateTime(existing.submittedAt)) + (existing.updatedAt && existing.updatedAt !== existing.submittedAt ? " · 最後更新：" + escapeHtml(formatDateTime(existing.updatedAt)) : "") + "</p>" : "") +
       err +
       (locked
@@ -2804,8 +3385,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       }
     }
     const bd = calcBreakdown(sess, effectiveLevel(vendor), choiceFromForm(form, sess));
+    const rNoEl = form.querySelector('[name="refInviterNo"]');
+    const rNameEl = form.querySelector('[name="refInviterName"]');
+    if (rNoEl && rNameEl && String(rNoEl.value || "").trim() && String(rNameEl.value || "").trim() && bd.level === "nonMember") applyInviteeGroupPrice(bd);
     const bslot = document.getElementById("breakdown-slot");
-    if (bslot) bslot.innerHTML = breakdownHtml(bd);
+    if (bslot) bslot.innerHTML = breakdownHtml(bd, form.getAttribute("data-id") ? regById(form.getAttribute("data-id")) : null);
     form.querySelectorAll(".qty input[type='number']").forEach(function (inp) {
       const id = (inp.getAttribute("name") || "").replace("addon-", "");
       const cap = qtyCap(sess, id);
@@ -2888,9 +3472,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         return '<article class="card">' +
           "<h3>" + escapeHtml(sess.title) + "</h3>" +
           '<div class="meta">' + dates + " · " + areaLabel(reg.area) + " · " + bd.dayCount + " 天</div>" +
-          '<div class="amt-line"><div><span class="price">' + money(reg.amount) + "</span> " + priceTagHtml(reg) + " " + tempMark() + "</div>" +
+          '<div class="amt-line"><div><span class="price">' + money(reg.amount) + "</span> " + priceTagHtml(reg) + " " + feeMarkFor(reg) + "</div>" +
             flowBadgeHtml(reg) + "</div>" +
-          (regFlow(reg) === "accepted" && sess.payDeadline ? '<div class="meta">繳費期限：' + ymdText(sess.payDeadline) + "</div>" : "") +
+          (regFlow(reg) === "accepted" ? payDeadlineLineHtml(sess, { compact: true }) : "") +
           '<div class="actions">' +
             '<button type="button" class="btn sm soft" data-action="go" data-to="vendor-reg" data-id="' + sess.id + '">查看明細</button>' +
             (regFlow(reg) !== "paid" && reg.status === "unpaid" ? '<button type="button" class="btn sm" data-action="go" data-to="vendor-register" data-id="' + sess.id + '">' + (["cancelled", "rejected"].indexOf(regFlow(reg)) >= 0 ? "重新報名" : "修改報名") + "</button>" : "") +
@@ -2954,7 +3538,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         (st.set !== "nonMember" ? "<div>會員期間：" + escapeHtml(membershipPeriodText(u)) + "</div>" : "") +
         (todayTxt ? "<div><b>" + escapeHtml(todayTxt) + "</b></div>" : "") +
         (plain ? "<div>目前有效身分：非會員</div>" : (vendorLevelLabel(st.effective) ? "<div>目前有效身分：" + escapeHtml(vendorLevelLabel(st.effective)) + "</div>" : "")) +
-      "</div>");
+      "</div>") + vendorMemberAppBlockHtml(u, "profile");
   }
 
   function viewVendorProfile() {
@@ -2992,6 +3576,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<button class="btn primary block mt" type="submit">儲存資料</button>' +
       "</form>" +
       vendorFeeCardHtml(u) +
+      '<div class="card mt" id="profile-referrals-card"><div class="rowh"><h3>我的邀請成就</h3><button type="button" class="btn sm primary" data-action="go" data-to="vendor-referrals" id="open-referrals-btn">查看邀請成就</button></div>' +
+        '<p class="small mb0">查看您的會員編號分享、本場邀請名額（上限 2 位）、累積成功人數與差額退款紀錄。</p></div>' +
       '<div class="card mt" id="renewal-card"><h3>會員續約</h3>' +
         ((u.level || "nonMember") !== "nonMember" && u.memberEnd ? '<p class="small">送出後會產生續約會員費，請依「會員費」區塊繳費並回報。續約申請核准且會員費已核實後，截止日才會延長一年（尚未到期從原截止日延一年；已到期從核實當天起算一年）。</p>' + renewalHtml(u, false) : '<p class="small mb0">目前不是會員或尚未設定截止日，不需續約。想成為會員請洽主辦方官方 LINE@ ' + escapeHtml(sys().lineId) + "。</p>") +
       "</div>" +
@@ -3091,16 +3677,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       (sess ? '<p class="lead mb0">' + escapeHtml(sess.title) + "的攤位費</p>" : "") +
       '<div class="card mt" id="benefits-fee"><h3>費用比較</h3>' + table + savingLines + "</div>" +
       '<div class="card" id="benefits-other"><h3>其他權益</h3><ul class="benefits-list"><li>會員可以比非會員早開放報名。</li></ul></div>' +
-      '<div class="card member-compare benefits-group" id="benefits-group"><h3>揪團優惠</h3>' +
-        '<p class="mc-p">非會員邀請一位從未參加過拾光舊物市集的新朋友，共同報名同一檔活動，兩人皆可享有揪團優惠價 ' + gd + "／人／天。</p>" +
-        '<p class="mc-p"><b>⚠️ 揪團優惠注意事項：</b></p>' +
-        '<ul class="mc-list">' +
-          "<li>其中一位須為首次參加拾光舊物市集的新攤友。</li>" +
-          "<li>兩位須共同報名同一檔活動。</li>" +
-          "<li>請務必於報名時一併提出揪團申請，若其中一位已完成報名及付款，恕無法事後補登或追溯優惠。</li>" +
-        "</ul></div>" +
+      '<div class="card member-compare benefits-group" id="benefits-group"><h3>好友邀請回饋（揪團優惠）</h3>' + unifiedReferralRulesHtml() + "</div>" +
+      vendorMemberAppBlockHtml(currentUser(), "benefits") +
       '<div class="benefits-actions" id="benefits-actions">' +
-        '<a class="btn primary block" id="benefits-line-btn" href="' + escapeHtml(officialLineUrl()) + '" target="_blank" rel="noopener">聯絡拾光官方 LINE 申請加入會員</a>' +
+        '<a class="btn soft block" id="benefits-line-btn" href="' + escapeHtml(officialLineUrl()) + '" target="_blank" rel="noopener">聯絡拾光官方 LINE 詢問</a>' +
         '<button type="button" class="btn block mt" data-action="benefits-back" id="benefits-back-btn">返回報名</button>' +
       "</div>" +
       tabbar("vendor", "vendor-home") +
@@ -3142,7 +3722,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       '<div class="card" id="reg-raffle"><p class="mb0"><b>活動品：</b>' + raffleDisplayHtml(reg) + "</p></div>" +
       (reg.note ? '<div class="card"><h3>備註</h3><p class="mb0">' + escapeHtml(reg.note) + "</p></div>" : "") +
       (reg.submittedAt ? '<p class="small">填寫時間：' + escapeHtml(formatDateTime(reg.submittedAt)) + "</p>" : "") +
-      breakdownHtml(bd) +
+      breakdownHtml(bd, reg) +
       (regFlow(reg) !== "paid" && reg.status === "unpaid" ? '<button type="button" class="btn block mt" data-action="go" data-to="vendor-register" data-id="' + sess.id + '">' + (["cancelled", "rejected"].indexOf(regFlow(reg)) >= 0 ? "重新報名" : "修改報名") + "</button>" : "") +
       (["pending", "accepted", "waitlist"].indexOf(regFlow(reg)) >= 0 ? '<button type="button" class="btn danger block mt" data-action="cancel-reg" data-id="' + reg.id + '">取消這一檔報名</button>' : "") +
       (regFlow(reg) === "paid" ? '<p class="small mt">已繳費的報名如需取消，請洽主辦方官方 LINE@ ' + escapeHtml(sys().lineId) + "。</p>" : "") +
@@ -3186,6 +3766,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         "</tbody></table>" +
         '<p class="small mt">預設加租：電力 ' + money(100) + "、桌子 " + money(450) + "／張、椅子 " + money(50) + "／張、傘具 " + money(500) + "、保證金 " + money(500) + "。水預設未定價。</p>" +
       "</div>" +
+      '<div class="card"><div class="rowh"><h3>好友邀請與退款</h3><button type="button" class="btn sm primary" data-action="go" data-to="admin-referrals" id="home-admin-ref-btn">進入管理</button></div>' +
+        '<p class="small mb0">待確認／進行中：' + referralsAll().filter((rf) => ["pending_review", "pending_payment", "pending_attendance", "pending_confirm"].indexOf(rf.status) >= 0).length + " 筆 · 待退款：" + referralRefundsAll().filter((rr) => rr.status === "pending_refund").length + " 筆</p></div>" +
       '<div class="rowh"><h2>場次收款</h2><button type="button" class="btn sm soft" data-action="go" data-to="admin-sessions">管理場次</button></div>' +
       '<div class="list">' + (sessionCards || '<div class="empty">還沒有場次</div>') + "</div>" +
       tabbar("admin", "admin-home") +
@@ -3241,6 +3823,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<button type="button" class="btn primary sm" data-action="go" data-to="admin-vendor-new">新增</button>' +
       "</div>" +
       adminReviewHtml() +
+      adminMemberAppsHtml() +
       adminMemberFeesHtml() +
       (view.tempPw ? '<div class="okmsg" id="temp-pw">' + escapeHtml(view.tempPw.name) + " 的臨時密碼：<b>" + escapeHtml(view.tempPw.pw) + "</b>（只顯示這一次，請私訊告知，登入後請對方自行變更）</div>" : "") +
       '<div class="card" id="vendor-list">' + (list.map(vendorRowHtml).join("") || '<div class="empty">沒有符合的攤商</div>') + "</div>" +
@@ -3508,7 +4091,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           FLOWS.map((f) => '<option value="' + f.id + '"' + (regFlow(r) === f.id ? " selected" : "") + ">" + f.label + "</option>").join("") +
         "</select></div>" +
         (regFlow(r) === "pending" ? '<div class="quick-acts"><button type="button" class="btn sm primary" data-action="quick-flow" data-flow="accepted" data-id="' + r.id + '">錄取</button><button type="button" class="btn sm soft" data-action="quick-flow" data-flow="waitlist" data-id="' + r.id + '">候補</button><button type="button" class="btn sm danger" data-action="quick-flow" data-flow="rejected" data-id="' + r.id + '">未錄取</button></div>' : "") +
-        (r.reportLast5 && ["accepted", "paid"].indexOf(regFlow(r)) >= 0 ? '<div class="sub reg-report-line" data-reg-report="' + r.id + '">' + (regFlow(r) === "accepted" ? '<span class="badge sand">已回報待核實</span> ' : "回報：") + "帳號後五碼 <b>" + escapeHtml(r.reportLast5) + "</b> · 匯款日期 " + escapeHtml(ymdText(r.reportDate)) + (r.reportedAt ? " · 回報時間 " + escapeHtml(formatDateTime(r.reportedAt)) : "") + "</div>" : "") +
+        (["accepted", "paid"].indexOf(regFlow(r)) >= 0 ? '<div class="sub reg-status-line">' + flowBadgeHtml(r) + (regFlow(r) === "accepted" ? payDeadlineLineHtml(sess, { compact: true }) : "") + "</div>" : "") +
+        (r.reportLast5 && ["accepted", "paid"].indexOf(regFlow(r)) >= 0 ? '<div class="sub reg-report-line" data-reg-report="' + r.id + '">' + (regFlow(r) === "accepted" ? "回報：" : "回報：") + "帳號後五碼 <b>" + escapeHtml(r.reportLast5) + "</b> · 匯款日期 " + escapeHtml(ymdText(r.reportDate)) + (r.reportedAt ? " · 回報時間 " + escapeHtml(formatDateTime(r.reportedAt)) : "") + "</div>" : "") +
         (!r.reportLast5 && r.reportNote && regFlow(r) === "accepted" ? '<div class="sub reg-report-line warn-sub" data-reg-report="' + r.id + '">' + escapeHtml(r.reportNote) + "</div>" : "") +
         (regFlow(r) === "accepted" ? '<div class="quick-acts"><button type="button" class="btn sm ok" data-action="quick-flow" data-flow="paid" data-id="' + r.id + '">標示已繳費</button>' +
           (r.reportLast5 ? '<button type="button" class="btn sm soft" data-action="return-reg-report" data-id="' + r.id + '">退回重報</button>' : "") + "</div>" : "") +
@@ -3525,7 +4109,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       '<p class="lead">' + formatRange(sess.start, sess.end) + " · " + sessionAreaText(sess) + (sess.place ? " · " + escapeHtml(sess.place) : "") +
         "<br>應繳總額已含攤位費、加租與保證金。應收只算錄取與已繳費。用每列的「報名狀態」設定錄取、候補、未錄取或已繳費。</p>" +
       '<div class="cap-line" id="cap-line">名額：' + (cap == null ? "不限" : t.seats + " / " + cap + "（剩 " + left + "）") +
-        " · 繳費期限：" + (sess.payDeadline ? ymdText(sess.payDeadline) : "未設定（不會自動提醒）") + "</div>" +
+        " · 繳費期限：" + (payDeadlineOf(sess) ? ymdText(payDeadlineOf(sess)) + "（" + payCountdownText(payDeadlineOf(sess)) + "）" : (sess.payDeadline ? escapeHtml(String(sess.payDeadline)) : "未設定（不會自動提醒）")) + "</div>" +
       (left > 0 && cap != null && waiters.length ? '<div class="member-notice" id="seat-released">有名額釋出（剩 ' + left + " 位），候補 " + waiters.length + " 位。按候補攤商的「候補改為錄取」遞補，系統會發出「候補錄取通知」。</div>" : "") +
       sessionOverCapWarningHtml(sess) +
       '<div class="stats">' +
@@ -3638,9 +4222,18 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   ];
   const flowInfo = (id) => FLOWS.find((f) => f.id === id) || FLOWS[0];
   function regFlow(r) { return r.flow || (r.status === "paid" ? "paid" : "accepted"); }
+  /** 顯示用狀態：錄取待繳費（橘）／已回報待核帳（藍）／已繳費（綠）。儲存的狀態不變：accepted＋已回報後五碼 → 已回報待核帳。 */
+  function regReported(reg) { return !!(reg && reg.reportLast5 && regFlow(reg) === "accepted"); }
+  function flowDisplay(r) {
+    const f = regFlow(r);
+    if (f === "accepted") return regReported(r) ? { id: "reported", label: "已回報待核帳", badge: "reported", dot: "🔵" } : { id: "accepted", label: "錄取待繳費", badge: "no", dot: "🟠" };
+    if (f === "paid") return { id: "paid", label: "已繳費", badge: "ok", dot: "🟢" };
+    const i = flowInfo(f);
+    return { id: f, label: i.label, badge: i.badge, dot: "" };
+  }
   function flowBadgeHtml(r) {
-    const f = flowInfo(regFlow(r));
-    return '<span class="badge ' + f.badge + '">' + f.label + "</span>";
+    const f = flowDisplay(r);
+    return '<span class="badge ' + f.badge + '" data-flow-display="' + f.id + '">' + (f.dot ? f.dot + " " : "") + f.label + "</span>";
   }
   function isSeatTaken(r) { const f = regFlow(r); return f === "accepted" || f === "paid"; }
   function sessionCapacity(sess) {
@@ -3660,6 +4253,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     { id: "reg-result", label: "錄取結果通知", timing: "後台設為錄取、候補或未錄取時", mode: "自動" },
     { id: "pay-reminder", label: "繳費提醒", timing: "繳費期限前 " + PAY_REMIND_DAYS + " 天內（場次沒填繳費期限就不產生）", mode: "自動" },
     { id: "waitlist", label: "候補錄取通知", timing: "名額釋出、候補改為錄取時", mode: "自動" },
+    { id: "pay-success", label: "繳費成功", timing: "主辦方核帳、標示已繳費時", mode: "自動" },
     { id: "pre-event", label: "市集行前通知", timing: "活動開始前 " + PRE_EVENT_DAYS + " 天；也可手動發送", mode: "自動＋手動" },
     { id: "member-expiry", label: "會員到期提醒", timing: "到期前 30、7、1 天", mode: "自動" },
     { id: "renewal", label: "會員續約", timing: "續約申請核准或退回時", mode: "自動" },
@@ -3934,8 +4528,14 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 
   /* ===================== 會員年費（會員費紀錄） ===================== */
   const MEMBER_FEE_DUE_DAYS = 7;
-  const MFEE_LABEL = { unpaid: "待繳費", reported: "已回報待核實", verified: "已核實", cancelled: "已取消" };
-  const MFEE_BADGE = { unpaid: "sand", reported: "gold", verified: "ok", cancelled: "no" };
+  const MFEE_LABEL = { unpaid: "待繳費", reported: "已回報待核帳", verified: "已核實", cancelled: "已取消" };
+  const MFEE_BADGE = { unpaid: "sand", reported: "reported", verified: "ok", cancelled: "no" };
+  const MAPP_LABEL = { pending: "審核中", approved: "審核通過待繳費", completed: "已成為會員", rejected: "未通過", cancelled: "已取消" };
+  const MAPP_BADGE = { pending: "warn", approved: "reported", completed: "ok", rejected: "no", cancelled: "sand" };
+  const REFST_LABEL = { pending_review: "待審核", pending_payment: "待繳費", pending_attendance: "待到場", pending_confirm: "待確認", confirmed: "成功", invalid: "未成立" };
+  const REFST_BADGE = { pending_review: "sand", pending_payment: "warn", pending_attendance: "reported", pending_confirm: "reported", confirmed: "ok", invalid: "no" };
+  const REFUNDST_LABEL = { not_eligible: "尚未符合資格", pending_refund: "待退款", refunded: "已退款", no_refund: "無須退款" };
+  const REFUNDST_BADGE = { not_eligible: "sand", pending_refund: "warn", refunded: "ok", no_refund: "sand" };
   const MFKIND_LABEL = { join: "入會", renewal: "續約" };
   const feeOpen = (f) => f.status === "unpaid" || f.status === "reported";
   const isMemberLevel = (lv) => lv === "member" || lv === "vip";
@@ -3971,8 +4571,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (REMOTE || !u) return;
     const wasMember = !!before && before.status === "approved" && isMemberLevel(before.level || "nonMember");
     const isMember = u.status === "approved" && isMemberLevel(u.level || "nonMember");
-    if (isMember && !wasMember) createMemberFee(u.id, "join", "");
-    if (!isMember && wasMember) (state.memberFees || []).forEach((f) => { if (f.userId === u.id && feeOpen(f)) { f.status = "cancelled"; f.note = "帳號改為非會員或未核准，自動取消"; } });
+    // Item 8：後台手動調整身分不自動建立年費或寄繳費信
+    if (!isMember && wasMember) (state.memberFees || []).forEach((f) => { if (f.userId === u.id && f.kind === "renewal" && feeOpen(f)) { f.status = "cancelled"; f.note = "帳號改為非會員或未核准，自動取消"; } });
   }
   /** 續約延長：續約已核准＋會員費已核實，且尚未延長過，才延長一次。 */
   function tryExtendRenewal(renewalId) {
@@ -4020,7 +4620,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
           (f.status === "reported" ? '<p class="small">已回報：帳號後五碼 ' + escapeHtml(f.reportLast5) + "，匯款日期 " + escapeHtml(ymdText(f.reportDate)) + "。主辦方核對中，可以重新回報。</p>" : "") +
           '<form data-action="report-member-fee" data-id="' + f.id + '" class="mfee-report">' +
             '<label class="f" for="mf5-' + f.id + '">匯款帳號後五碼</label><input id="mf5-' + f.id + '" name="last5" type="text" inputmode="numeric" maxlength="5" placeholder="例如 12345" value="' + escapeHtml(f.reportLast5 || "") + '">' +
-            '<label class="f" for="mfd-' + f.id + '">匯款日期</label><input id="mfd-' + f.id + '" name="date" type="date" value="' + escapeHtml(f.reportDate || "") + '">' +
+            '<label class="f" for="mfd-' + f.id + '">匯款日期</label><input id="mfd-' + f.id + '" name="date" type="date" max="' + escapeHtml(todayTaipei()) + '" value="' + escapeHtml(f.reportDate || "") + '">' +
             '<button class="btn sm primary block mt" type="submit">' + (f.status === "reported" ? "更新回報" : "回報匯款") + "</button></form>";
       } else if (f.status === "verified") {
         extra = '<p class="small">核實時間：' + escapeHtml(formatDateTime(f.verifiedAt)) + (f.kind === "renewal" && !f.extended ? "（等待續約申請核准後延長截止日）" : "") + "</p>";
@@ -4048,7 +4648,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         (rn ? '<div class="small">續約申請：' + ({ pending: "審核中", approved: "已核准", rejected: "已退回" }[rn.status] || rn.status) + (f.extended ? " · 已延長截止日" : "") + "</div>" : "") +
         (f.status === "verified" ? '<div class="small">核實時間：' + escapeHtml(formatDateTime(f.verifiedAt)) + "</div>" : "") +
         (f.note ? '<div class="small">' + escapeHtml(f.note) + "</div>" : "") +
-        (feeOpen(f) ? '<div class="actions"><button type="button" class="btn sm primary" data-action="verify-member-fee" data-id="' + f.id + '">已核實</button>' +
+        (feeOpen(f) ? '<div class="actions"><button type="button" class="btn sm primary" data-action="verify-member-fee" data-id="' + f.id + '">確認收款（核帳）</button>' +
           (f.status === "reported" ? '<button type="button" class="btn sm soft" data-action="return-member-fee" data-id="' + f.id + '">退回重報</button>' : "") +
           '<button type="button" class="btn sm danger" data-action="cancel-member-fee" data-id="' + f.id + '">取消</button></div>' : "") +
         "</div>";
@@ -4095,17 +4695,25 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (flow === "accepted" && prev === "waitlist") {
         addNotice({
           type: "waitlist", title: sess.title + "：候補錄取通知",
-          body: "有名額釋出，您已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
+          body: "有名額釋出，您已從候補改為錄取。應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (payDeadlineOf(sess) ? "，請於 " + ymdText(payDeadlineOf(sess)) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "accepted") {
         addNotice({
           type: "reg-result", title: sess.title + "：已錄取",
-          body: "您的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (sess.payDeadline ? "，請於 " + ymdText(sess.payDeadline) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
+          body: "您的報名已錄取，應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）" + (payDeadlineOf(sess) ? "，請於 " + ymdText(payDeadlineOf(sess)) + " 前完成繳費" : "") + "。" + bankText() + "匯款後請回到系統，在這一檔的報名頁填寫匯款帳號後五碼與匯款日期。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "waitlist") {
         addNotice({ type: "reg-result", title: sess.title + "：目前列為候補", body: "目前名額已滿，您的報名列為候補。有名額釋出時會再通知您。", audience: { kind: "user", userId: u.id }, sessionId: sess.id });
+      } else if (flow === "paid") {
+        reg.levelAtReg = levelAtRegOf(reg) || effectiveLevel(u);
+        if (reg.breakdown) reg.breakdown.levelAtReg = reg.levelAtReg;
+        addNotice({
+          type: "pay-success", title: sess.title + "｜繳費成功",
+          body: "已確認收到您的款項 " + money(reg.amount) + "，報名手續已完成，請安心等候市集行前通知。",
+          audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
+        });
       } else if (flow === "rejected") {
         addNotice({ type: "reg-result", title: sess.title + "：未錄取", body: "很抱歉，這一檔未能錄取。歡迎報名其他場次。", audience: { kind: "user", userId: u.id }, sessionId: sess.id });
       }
@@ -4113,7 +4721,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     // 第八版：錄取（含候補錄取）通知也寄 Email；示範模式只模擬
     if (!REMOTE) {
       (state.notifications || []).slice(noticesBefore).forEach((n) => {
-        if (n.autoEmail && u) demoDeliver(n, recipientsOf(n), emailToggleOn(n.type === "waitlist" ? "waitlist" : "reg-result"));
+        if (n.autoEmail && u) demoDeliver(n, recipientsOf(n), emailToggleOn(n.type === "waitlist" ? "waitlist" : n.type === "pay-success" ? "reg-result" : "reg-result"));
       });
     }
     return { ok: true, prev: prev, released: released };
@@ -4127,6 +4735,9 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (!data.noticeReads || typeof data.noticeReads !== "object") data.noticeReads = {};
     if (!Array.isArray(data.renewals)) data.renewals = [];
     if (!Array.isArray(data.memberFees)) data.memberFees = [];
+    if (!Array.isArray(data.memberApps)) data.memberApps = [];
+    if (!Array.isArray(data.referrals)) data.referrals = [];
+    if (!Array.isArray(data.referralRefunds)) data.referralRefunds = [];
     if (!Array.isArray(data.groupPairs)) data.groupPairs = [];
     if (data.settings && data.settings.system && (data.settings.system.groupDaily == null || data.settings.system.groupDaily === "")) data.settings.system.groupDaily = 400;
     if (data.settings && data.settings.system && (data.settings.system.memberFee == null || data.settings.system.memberFee === "")) data.settings.system.memberFee = 500;
@@ -4157,6 +4768,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     data.sessions.forEach((s) => {
       if (s.capacity == null) s.capacity = "";
       if (s.payDeadline == null) s.payDeadline = "";
+      else if (s.payDeadline !== "") { const nd = normYmd(s.payDeadline); s.payDeadline = nd || s.payDeadline; }
     });
     data.registrations.forEach((r) => { if (!r.flow) r.flow = r.status === "paid" ? "paid" : "accepted"; });
     return data;
@@ -4171,17 +4783,31 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "</div>";
   }
 
-  function regReported(reg) { return !!(reg && reg.reportLast5 && regFlow(reg) === "accepted"); }
   function regReportFormHtml(reg) {
     const reported = !!reg.reportLast5;
     return '<div class="bank-box mt" id="reg-report-box">' +
       (reported ? '<p class="small" id="reg-reported">已回報：帳號後五碼 ' + escapeHtml(reg.reportLast5) + "，匯款日期 " + escapeHtml(ymdText(reg.reportDate)) + "。主辦方核對中，可以重新回報。</p>" : "") +
       (!reported && reg.reportNote ? '<p class="small warn-inline" id="reg-report-note">' + escapeHtml(reg.reportNote) + "</p>" : "") +
       '<form data-action="report-reg-payment" data-id="' + reg.id + '" class="mfee-report" id="reg-report-form">' +
-        '<label class="f" for="rp5-' + reg.id + '">匯款帳號後五碼</label><input id="rp5-' + reg.id + '" name="last5" type="text" inputmode="numeric" maxlength="5" placeholder="例如 12345" value="' + escapeHtml(reg.reportLast5 || "") + '">' +
+        '<label class="f" for="rp5-' + reg.id + '">匯款帳號後五碼</label><input id="rp5-' + reg.id + '" name="last5" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例如 12345" value="' + escapeHtml(reg.reportLast5 || "") + '">' +
+        '<p class="hint mb0">請填寫 5 位數字（不可有英文或符號）。</p>' +
         '<label class="f" for="rpd-' + reg.id + '">匯款日期</label><input id="rpd-' + reg.id + '" name="date" type="date" value="' + escapeHtml(reg.reportDate || "") + '">' +
+        '<div class="err" id="reg-report-err" role="alert" hidden></div>' +
         '<button class="btn sm primary block mt" type="submit">' + (reported ? "更新回報" : "回報匯款") + "</button></form>" +
       '<p class="small mb0 mt">匯款後在這裡填寫匯款帳號後五碼與匯款日期，主辦方核對後會改為「已繳費」。</p></div>';
+  }
+  /** 匯款回報檢查：後五碼必須剛好 5 位數字；匯款日期必須是有效日期，且不可晚於台北今天。 */
+  function remitReportError(last5, date) {
+    if (!/^\d{5}$/.test(String(last5 || ""))) return "匯款帳號後五碼需為 5 位數字";
+    const d = String(date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || normYmd(d) !== d) return "請選擇匯款日期";
+    if (d > todayTaipei()) return "匯款日期不可為未來日期";
+    return "";
+  }
+  function showReportError(msg) {
+    const el = document.getElementById("reg-report-err");
+    if (el) { el.textContent = msg; el.hidden = false; el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    toast(msg);
   }
   function applyRegReportLocal(reg, last5, date) {
     Object.assign(reg, { reportLast5: last5, reportDate: date, reportedAt: nowDate().toISOString(), reportNote: "", updatedAt: reg.updatedAt });
@@ -4191,13 +4817,16 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     const f = regFlow(reg);
     const s = sys();
     if (f === "accepted") {
-      return '<div class="card bank-box" id="pay-info"><h3>錄取待繳費</h3>' +
-        '<p class="mb0">應繳 <b>' + money(reg.amount) + "</b> " + priceTagHtml(reg) + (sess.payDeadline ? "，請於 <b>" + ymdText(sess.payDeadline) + "</b> 前完成繳費" : "") + "。</p>" +
+      const reported = regReported(reg);
+      return '<div class="card bank-box" id="pay-info"><h3>' + (reported ? "🔵 已回報待核帳" : "🟠 錄取待繳費") + "</h3>" +
+        (reported ? '<p class="mb0 small" id="reported-wait">已收到您回報的匯款資料，主辦方核對後會改為「已繳費」並通知您。</p>' : "") +
+        '<p class="mb0">應繳 <b>' + money(reg.amount) + "</b> " + priceTagHtml(reg) + (payDeadlineOf(sess) ? "，請於 <b>" + ymdText(payDeadlineOf(sess)) + "</b> 前完成繳費" : "") + "。</p>" +
+        payDeadlineLineHtml(sess) +
         bankDetailsHtml() +
         regReportFormHtml(reg) + "</div>";
     }
     if (f === "paid") {
-      return '<div class="member-status" id="flow-info">已完成繳費，活動前 ' + PRE_EVENT_DAYS + " 天會收到市集行前通知。</div>";
+      return '<div class="member-status" id="flow-info">🟢 已繳費，活動前 ' + PRE_EVENT_DAYS + " 天會收到市集行前通知。</div>";
     }
     const before = (f === "pending" || f === "waitlist")
       ? '<div class="card bank-box pending-pay" id="pay-before-approval"><h3>' + (f === "pending" ? "審核中" : "候補中") + "</h3>" +
@@ -4414,6 +5043,23 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
 
   /* ----- 通知中心 ----- */
+  /** 錄取／候補錄取／繳費提醒通知：即時顯示繳費截止日期與倒數（以台北今天計算）。已繳費或已不是錄取待繳費時不顯示倒數。 */
+  function noticeIsAcceptance(n) {
+    const t = String(n.title || "");
+    if (n.type === "waitlist" || n.type === "pay-reminder") return true;
+    return n.type === "reg-result" && t.indexOf("已錄取") >= 0 && t.indexOf("未錄取") < 0;
+  }
+  function noticeDeadlineHtml(n, u) {
+    if (!n.sessionId || !noticeIsAcceptance(n)) return "";
+    const sess = sessionById(n.sessionId);
+    if (!payDeadlineOf(sess)) return "";
+    const uid = n.audience && n.audience.kind === "user" ? n.audience.userId : (u && u.role === "vendor" ? u.id : "");
+    if (uid) {
+      const reg = regFor(n.sessionId, uid);
+      if (!reg || regFlow(reg) !== "accepted") return "";
+    }
+    return payDeadlineLineHtml(sess);
+  }
   function noticeCardHtml(n, u) {
     const t = noticeType(n.type);
     const read = u ? isRead(u, n) : true;
@@ -4422,6 +5068,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         '<span class="notice-time">' + escapeHtml(formatDateTime(n.createdAt)) + "</span></div>" +
       "<h3>" + escapeHtml(u && u.role === "vendor" ? vendorNoticeText(n.title) : n.title) + "</h3>" +
       '<p class="notice-body" style="white-space:pre-wrap">' + escapeHtml(u && u.role === "vendor" ? vendorNoticeText(n.body) : n.body) + "</p>" +
+      noticeDeadlineHtml(n, u) +
       '<div class="notice-foot"><span class="small">時機：' + escapeHtml(t.timing) + "</span>" +
         (u ? (read ? '<span class="small read-mark">已讀</span>' : '<button type="button" class="preview-link" data-action="mark-read" data-id="' + n.id + '">標示已讀</button>') : "") +
       "</div></article>";
@@ -4795,6 +5442,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     let msg = (u ? u.name : "") + " → " + flowInfo(flow).label;
     if (flow === "waitlist" && res.prev === "waitlist") msg = "";
     if (res.prev === "waitlist" && flow === "accepted") msg += "，已發出候補錄取通知";
+    if (flow === "paid" && res.prev !== "paid") msg += "，已發出繳費成功通知";
     if (res.released && sess && regsForSession(sess.id).some((r) => regFlow(r) === "waitlist")) msg += "；名額已釋出，可從候補遞補";
     if (msg) toast(msg);
     render();
@@ -4887,7 +5535,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
 
   function applySnapshot(snap) {
-    const data = Object.assign({ users: [], sessions: [], registrations: [], notifications: [], noticeReads: {}, renewals: [], violations: [], memberFees: [], groupPairs: [], groupInvites: [] }, snap);
+    const data = Object.assign({ users: [], sessions: [], registrations: [], notifications: [], noticeReads: {}, renewals: [], violations: [], memberFees: [], memberApps: [], referrals: [], referralRefunds: [], groupPairs: [], groupInvites: [] }, snap);
     data.settings = Object.assign({ daily: { ...DEFAULT_DAILY }, addonPrices: {}, deposit: DEFAULT_DEPOSIT, feesProvisional: true, specialPrice: DEFAULT_SPECIAL_PRICE }, data.settings || {});
     data.settings.demoNow = null;
     state = data;
@@ -5014,6 +5662,12 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
 
   /* ===== 錄取通知信的「?pay=場次編號」連結：登入後直接打開這一檔的報名明細（可填匯款帳號後五碼） ===== */
   const PAY_LINK_KEY = "shiguang-pay-session";
+  const MF_LINK_KEY = "shiguang-member-fee-link";
+  function peekMemberFeeLink() {
+    if (window.SHIGUANG_MEMBER_FEE) return true;
+    try { const q = new URLSearchParams(location.search || ""); if (q.get("memberFee")) return true; } catch (e) {}
+    return /memberFee=/.test(location.hash || "");
+  }
   function peekPaySession() {
     try {
       const q = new URLSearchParams(location.search || "");
@@ -5027,6 +5681,10 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   }
   function rememberPaySession() {
     if (peekResetToken()) return;
+    if (peekMemberFeeLink()) {
+      try { sessionStorage.setItem(MF_LINK_KEY, "1"); } catch (e) {}
+      try { const u = new URL(location.href); u.searchParams.delete("memberFee"); if (u.hash && /memberFee=/.test(u.hash)) u.hash = ""; history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
+    }
     const sid = peekPaySession();
     if (!sid) return;
     try { sessionStorage.setItem(PAY_LINK_KEY, sid); } catch (e) { /* ignore */ }
@@ -5047,6 +5705,13 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
   /** 登入後（或已登入開啟時）決定要去哪一頁：攤商且這一檔有自己的報名 → 報名明細；否則回首頁。 */
   function landingViewFor(u) {
     const home = u && u.role === "admin" ? "admin-home" : "vendor-home";
+    let mfJump = false;
+    try { mfJump = sessionStorage.getItem(MF_LINK_KEY) === "1"; } catch (e) {}
+    if (mfJump && u && u.role === "vendor" && !needsConsentGate(u)) {
+      try { sessionStorage.removeItem(MF_LINK_KEY); } catch (e) {}
+      setTimeout(() => { const el = document.getElementById("member-fee-card"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 120);
+      return { name: "vendor-profile", params: {} };
+    }
     const sid = pendingPaySession();
     if (!sid || !u) return { name: home, params: {} };
     if (u.role !== "vendor") { if (u.role === "admin") clearPaySession(); return { name: home, params: {} }; }
@@ -5208,6 +5873,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "vendor-home": viewVendorHome,
       "vendor-profile": viewVendorProfile,
       "vendor-benefits": viewVendorBenefits,
+      "vendor-referrals": viewVendorReferrals,
       "vendor-register": viewVendorRegister,
       "vendor-reg": viewVendorReg,
       "admin-home": viewAdminHome,
@@ -5220,6 +5886,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       "admin-reg": viewAdminReg,
       "admin-reg-new": viewAdminReg,
       "admin-settings": viewAdminSettings,
+      "admin-referrals": viewAdminReferrals,
     };
     const fn = map[view.name] || (user && user.role === "admin" ? viewAdminHome : user ? viewVendorHome : viewLogin);
     setAppHtml(fn());
@@ -5231,7 +5898,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     updateDayCountHint();
     if (restoreRegDraftPending) {
       restoreRegDraftPending = false;
-      if (view.name === "vendor-register") restoreRegFormDraft(restoreRegDraftPendingData);
+      if (["vendor-register", "vendor-reg", "admin-reg", "admin-reg-new"].indexOf(view.name) >= 0) restoreRegFormDraft(restoreRegDraftPendingData);
       restoreRegDraftPendingData = null;
     }
     updatePriorityPreview();
@@ -5363,7 +6030,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     if (!sess.hasIndoor && !sess.hasOutdoor) return { error: "本場尚未設定室內或室外。" };
     if (choice.area === "indoor" && !sess.hasIndoor) return { error: "本場沒有室內攤位。" };
     if (choice.area === "outdoor" && !sess.hasOutdoor) return { error: "本場沒有室外攤位。" };
-    if (!choice.days.length) return { error: "請至少選擇一天。" };
+    if (!choice.days.length) return { error: "請至少勾選一天參加日期" };
     const allowed = sessionDates(sess);
     if (choice.days.some((d) => allowed.indexOf(d) < 0)) return { error: "所選日期不在本場範圍內。" };
     if (existing && (existing.status === "paid" || regFlow(existing) === "paid") && !isAdmin) return { error: "已繳的報名請洽主辦方修改。" };
@@ -5393,13 +6060,29 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         const rn = addNotice({ type: "reg-success", title: sess.title + "：報名成功", body: "已收到您重新送出的報名，狀態為「已報名待審核」。主辦方審核後會再通知錄取結果。", audience: { kind: "user", userId: vendor.id }, sessionId: sess.id });
         if (!REMOTE && rn) deliverAutoNotices([rn]);
       }
-      const codeIn0 = form.querySelector('[name="inviteCode"]');
-      if (!isAdmin && codeIn0 && normCode(codeIn0.value) && !existing.inviteCode) { existing.inviteCode = normCode(codeIn0.value).slice(0, 20); existing.inviteError = ""; }
-      applyBreakdown(existing, sess, vendor);
-      persist();
-      if (!REMOTE) groupReconcile();
-      return { reg: existing, created: resubmit, invite: !isAdmin && codeIn0 && normCode(codeIn0.value) ? normCode(codeIn0.value) : "" };
+      const rNoIn0 = form.querySelector('[name="refInviterNo"]');
+      const rNameIn0 = form.querySelector('[name="refInviterName"]');
+      const rawRefNo0 = rNoIn0 ? String(rNoIn0.value || "").trim() : (existing.refInviterNo || "");
+      const rawRefName0 = rNameIn0 ? String(rNameIn0.value || "").trim() : (existing.refInviterName || "");
+      if (!isAdmin && ((rawRefNo0 && !rawRefName0) || (!rawRefNo0 && rawRefName0))) return { error: "請同時填寫「邀請人會員編號」與「邀請人真實姓名」，或兩欄皆留空。" };
+      if (!isAdmin && !REMOTE) {
+        const refRes0 = validateAndBindReferralLocal(vendor, sess, existing, rawRefNo0, rawRefName0);
+        if (!refRes0.ok) return { error: refRes0.error };
+        applyBreakdown(existing, sess, vendor);
+        if (refRes0.referral && existing.breakdown.level === "nonMember") { applyInviteeGroupPrice(existing.breakdown); existing.amount = existing.breakdown.total; }
+        syncReferralStatusesLocal();
+      } else {
+        if (!isAdmin && rNoIn0 && rNameIn0) { existing.refInviterNo = rawRefNo0; existing.refInviterName = rawRefName0; }
+        applyBreakdown(existing, sess, vendor);
+      }
+      if (!REMOTE) persist();
+      return { reg: existing, created: resubmit, needsRemoteSync: REMOTE && !isAdmin };
     }
+    const rNoIn = form.querySelector('[name="refInviterNo"]');
+    const rNameIn = form.querySelector('[name="refInviterName"]');
+    const rawRefNo = rNoIn ? String(rNoIn.value || "").trim() : "";
+    const rawRefName = rNameIn ? String(rNameIn.value || "").trim() : "";
+    if (!isAdmin && ((rawRefNo && !rawRefName) || (!rawRefNo && rawRefName))) return { error: "請同時填寫「邀請人會員編號」與「邀請人真實姓名」，或兩欄皆留空。" };
     const reg = {
       id: uid("r"),
       sessionId: sess.id,
@@ -5410,17 +6093,29 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       specialAddon: choice.specialAddon ? 1 : 0,
       goods: choice.goods || "",
       note: choice.note || "",
+      refInviterNo: rawRefNo,
+      refInviterName: rawRefName,
+      referralId: "",
       status: "unpaid",
       flow: "pending",
       paidAt: null,
       submittedAt: stamp,
       updatedAt: stamp,
     };
-    const codeIn = form.querySelector('[name="inviteCode"]');
-    if (!isAdmin && codeIn && normCode(codeIn.value)) { reg.inviteCode = normCode(codeIn.value).slice(0, 20); reg.inviteError = ""; }
-    applyBreakdown(reg, sess, vendor);
     setRegRaffle(reg, choice.raffleItems);
+    if (!isAdmin && !REMOTE) {
+      const refRes = validateAndBindReferralLocal(vendor, sess, reg, rawRefNo, rawRefName);
+      if (!refRes.ok) return { error: refRes.error };
+      applyBreakdown(reg, sess, vendor);
+      if (refRes.referral && reg.breakdown.level === "nonMember") { applyInviteeGroupPrice(reg.breakdown); reg.amount = reg.breakdown.total; }
+    } else {
+      applyBreakdown(reg, sess, vendor);
+    }
+    if (REMOTE && !isAdmin) {
+      return { reg, created: true, needsRemoteSync: true, pendingNewReg: reg };
+    }
     state.registrations.push(reg);
+    syncReferralStatusesLocal();
     addNotice({
       type: "reg-success", title: sess.title + "：報名成功",
       body: "已收到您的報名（" + formatRange(sess.start, sess.end) + "），狀態為「已報名待審核」，預估應繳 " + money(reg.amount) + "（" + priceKindOf(reg) + "）。主辦方審核後會再通知錄取結果；錄取後才需要繳費。",
@@ -5428,8 +6123,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
     });
     if (!REMOTE) deliverAutoNotices(state.notifications.slice(-1).filter((n) => n.type === "reg-success" && n.audience.userId === vendor.id));
     persist();
-    if (!REMOTE) groupReconcile();
-    return { reg, created: true, invite: reg.inviteCode || "" };
+    return { reg, created: true };
   }
 
   async function remoteInvite(regId, code, quiet) {
@@ -5575,16 +6269,47 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         toast(msg);
         return;
       }
+      const draftBefore = captureRegFormDraft();
       const result = saveRegistrationFromForm(form);
       if (result.error) {
         view.error = result.error;
+        // 保留攤商剛剛填寫的內容（例如全部取消勾選的參加日期），不要回到預設的全選
+        restoreRegDraftPending = true;
+        restoreRegDraftPendingData = draftBefore;
         render();
+        if (result.error === "請至少勾選一天參加日期") {
+          const de = document.getElementById("day-required-err");
+          if (de) { de.hidden = false; de.scrollIntoView({ block: "center", behavior: "smooth" }); }
+          toast(result.error);
+        }
+        return;
+      }
+      if (result.needsRemoteSync && REMOTE) {
+        const payload = JSON.parse(JSON.stringify(result.pendingNewReg || result.reg));
+        remoteCall({ action: "sync", token: remote.token, changes: { registrations: [payload] } }).then((res) => {
+          if (!res || !res.ok) {
+            view.error = (res && res.error) || "送出失敗，請稍後再試。";
+            restoreRegDraftPending = true; restoreRegDraftPendingData = draftBefore;
+            render(); return;
+          }
+          applySnapshot(res.snapshot);
+          if (res.warnings && res.warnings.length) {
+            view.error = res.warnings.join(" ");
+            restoreRegDraftPending = true; restoreRegDraftPendingData = draftBefore;
+            render(); toast(view.error); return;
+          }
+          toast(result.created ? "報名成功，等待主辦方審核" : "報名已更新");
+          go("vendor-reg", { id: payload.sessionId });
+        }).catch(() => {
+          view.error = "連不到雲端資料庫，請稍後再試。";
+          restoreRegDraftPending = true; restoreRegDraftPendingData = draftBefore;
+          render();
+        });
         return;
       }
       toast(result.created ? "報名成功，等待主辦方審核" : "報名已更新");
-      if (REMOTE && result.invite && form.getAttribute("data-admin") !== "1") remoteInvite(result.reg.id, result.invite, true);
-      else if (!REMOTE && result.reg.inviteError) toast(result.reg.inviteError);
       if (form.getAttribute("data-admin") === "1") {
+        if (REMOTE) persist();
         go("admin-session", { id: result.reg.sessionId });
       } else {
         go("vendor-reg", { id: result.reg.sessionId });
@@ -5820,8 +6545,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       const last5 = String(data.last5 || "").trim();
       const date = String(data.date || "").trim();
       if (!reg || !u || reg.vendorId !== u.id || regFlow(reg) !== "accepted") { toast("這筆報名目前不能回報匯款"); return; }
-      if (!/^\d{5}$/.test(last5)) { toast("請填寫匯款帳號後五碼（5 位數字）"); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast("請選擇匯款日期"); return; }
+      const repErr = remitReportError(last5, date);
+      if (repErr) { showReportError(repErr); return; }
       if (REMOTE) {
         remoteCall({ action: "reportRegPayment", token: remote.token, regId: reg.id, last5, date }).then((res) => {
           if (!res || !res.ok) { toast((res && res.error) || "回報失敗"); return; }
@@ -5842,8 +6567,8 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       const last5 = String(data.last5 || "").trim();
       const date = String(data.date || "").trim();
       if (!f || !u || f.userId !== u.id || !feeOpen(f)) { toast("這筆會員費目前不能回報"); return; }
-      if (!/^\d{5}$/.test(last5)) { toast("請填寫匯款帳號後五碼（5 位數字）"); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast("請選擇匯款日期"); return; }
+      const rErr = remitReportError(last5, date);
+      if (rErr) { toast(rErr); return; }
       if (REMOTE) {
         remoteCall({ action: "reportMemberFee", token: remote.token, feeId: f.id, last5, date }).then((res) => {
           if (!res || !res.ok) { toast((res && res.error) || "回報失敗"); return; }
@@ -5855,6 +6580,28 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       persist();
       toast("已回報匯款，等待主辦方核對");
       render();
+      return;
+    }
+
+    if (action === "mark-ref-refund") {
+      const rrId = form.getAttribute("data-id");
+      const actualAmount = data.actualAmount;
+      const refundDate = data.refundDate || todayTaipei();
+      const note = data.note || "";
+      if (REMOTE) {
+        remoteCall({ action: "referralRefundAction", token: remote.token, op: "markRefunded", refundId: rrId, actualAmount, refundDate, note }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "操作失敗"); return; }
+          applySnapshot(res.snapshot);
+          toast(res.alreadyRefunded ? "此筆已標記過已退款" : "已標記已退款");
+          render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      const rr = referralRefundsAll().find((x) => x.id === rrId);
+      if (!rr) return;
+      if (rr.status === "refunded") { toast("此筆已標記過已退款"); return; }
+      Object.assign(rr, { actualAmount: actualAmount === "" ? rr.suggestedAmount : Math.max(0, Math.round(Number(actualAmount))), refundDate, note, status: "refunded", operator: sys().adminName, updatedAt: nowDate().toISOString() });
+      persist(); toast("已標記已退款"); render();
       return;
     }
 
@@ -6117,6 +6864,113 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       render();
       return;
     }
+
+    if (action === "apply-membership") {
+      ev.preventDefault();
+      const u = currentUser();
+      if (!u || u.role !== "vendor") return;
+      if (REMOTE) {
+        remoteCall({ action: "applyMembership", token: remote.token }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "申請失敗"); return; }
+          applySnapshot(res.snapshot);
+          toast("已送出會員申請，待主辦方審核");
+          render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      if (isMemberLevel(u.level || "nonMember")) { toast("您目前已是會員"); return; }
+      const active = memberAppsAll().find((a) => a.userId === u.id && (a.status === "pending" || a.status === "approved"));
+      if (active) { toast(active.status === "pending" ? "您的會員申請正在審核中" : "您的申請已通過，請先完成繳費"); return; }
+      const stamp = nowDate().toISOString();
+      state.memberApps.push({ id: uid("ma"), userId: u.id, appliedAt: stamp, status: "pending", feeId: "", reviewedAt: "", reviewer: "", note: "", updatedAt: stamp });
+      persist(); toast("已送出會員申請，待主辦方審核"); render();
+      return;
+    }
+    if (action === "approve-member-app" || action === "reject-member-app") {
+      ev.preventDefault();
+      const appId = el.getAttribute("data-id");
+      const decision = action === "approve-member-app" ? "approve" : "reject";
+      const note = decision === "reject" ? (prompt("未通過原因（選填，可留空）") || "") : "";
+      if (REMOTE) {
+        remoteCall({ action: "reviewMemberApp", token: remote.token, appId, decision, note }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "審核失敗"); return; }
+          applySnapshot(res.snapshot);
+          toast(decision === "approve" ? "已審核通過，已寄出匯款資訊（尚未升級會員）" : "已標記未通過");
+          render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      const app = memberAppsAll().find((a) => a.id === appId);
+      if (!app || app.status !== "pending") return;
+      const stamp = nowDate().toISOString();
+      if (decision === "approve") {
+        const amt = memberFeeAmount();
+        const dl = addDaysYmd(todayTaipei(), MEMBER_FEE_DUE_DAYS);
+        const f = { id: uid("mf"), userId: app.userId, kind: "join", renewalId: "", appId: app.id, amount: amt, deadline: dl, status: "unpaid", reportLast5: "", reportDate: "", reportedAt: "", verifiedAt: "", verifiedBy: "", extended: false, createdAt: stamp, updatedAt: stamp, note: "", sample: false };
+        state.memberFees.push(f);
+        Object.assign(app, { status: "approved", feeId: f.id, reviewedAt: stamp, reviewer: sys().adminName, updatedAt: stamp });
+        const n = addNotice({ type: "member-fee", key: "mapp-approve:" + app.id, title: "會員申請審核通過，請完成年費匯款", body: "您的會員申請已審核通過！會員年費為 " + money(amt) + "，請於 " + ymdText(dl) + " 前完成匯款。" + bankText() + "匯款後請回到系統「我的資料」填寫匯款帳號後五碼與匯款日期，主辦方確認收款後即正式成為會員。", audience: { kind: "user", userId: app.userId }, createdBy: sys().adminName });
+        if (n) deliverAutoNotices([n]);
+        toast("已審核通過，已寄出匯款資訊（尚未升級會員）");
+      } else {
+        Object.assign(app, { status: "rejected", note, reviewedAt: stamp, reviewer: sys().adminName, updatedAt: stamp });
+        addNotice({ type: "member-fee", key: "mapp-reject:" + app.id, title: "會員申請審核結果", body: "您的會員申請本次未通過" + (note ? "（說明：" + note + "）" : "") + "。之後仍可再次申請。", audience: { kind: "user", userId: app.userId }, createdBy: sys().adminName });
+        toast("已標記未通過");
+      }
+      persist(); render();
+      return;
+    }
+    if (action === "copy-member-no") {
+      ev.preventDefault();
+      const code = el.getAttribute("data-code") || "";
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => toast("已複製會員編號：" + code)).catch(() => toast("會員編號：" + code));
+      else toast("會員編號：" + code);
+      return;
+    }
+    if (action === "ref-att" || action === "ref-confirm" || action === "ref-invalidate") {
+      ev.preventDefault();
+      const refId = el.getAttribute("data-id");
+      const op = action === "ref-att" ? "setAttendance" : action === "ref-confirm" ? "confirm" : "invalidate";
+      const party = el.getAttribute("data-party") || "";
+      const attended = el.getAttribute("data-att") || "";
+      const reason = op === "invalidate" ? (prompt("未成立原因（選填）", "主辦方標記未成立") || "主辦方標記未成立") : "";
+      if (REMOTE) {
+        remoteCall({ action: "referralAction", token: remote.token, op, referralId: refId, party, attended, reason }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "操作失敗"); return; }
+          applySnapshot(res.snapshot);
+          toast(op === "confirm" ? (res.alreadyConfirmed ? "此筆已確認成功" : "已確認邀請成功") : op === "invalidate" ? "已標記未成立" : "已更新出席紀錄");
+          render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
+      const rf = referralsAll().find((x) => x.id === refId);
+      if (!rf) return;
+      const stamp = nowDate().toISOString();
+      if (op === "setAttendance") {
+        if (rf.status === "confirmed") return;
+        if (party === "inviter") { rf.inviterAttended = attended; const ir = regById(rf.inviterRegId); if (ir) ir.attended = attended; }
+        else { rf.inviteeAttended = attended; const er = regById(rf.inviteeRegId); if (er) er.attended = attended; }
+        rf.updatedAt = stamp;
+        syncReferralStatusesLocal();
+        toast("已更新出席紀錄");
+      } else if (op === "confirm") {
+        if (rf.status === "confirmed") { toast("此筆已確認成功"); return; }
+        const ir = regById(rf.inviterRegId), er = regById(rf.inviteeRegId);
+        if (!ir || !er || !regPaid(ir) || !regPaid(er) || rf.inviterAttended !== "yes" || rf.inviteeAttended !== "yes") { toast("需雙方已繳費且已到場才可確認成功"); return; }
+        Object.assign(rf, { status: "confirmed", confirmedBy: sys().adminName, confirmedAt: stamp, updatedAt: stamp });
+        recalcReferralRefundLocal(rf.sessionId, rf.inviterId);
+        toast("已確認邀請成功");
+      } else {
+        if (rf.status === "confirmed") return;
+        Object.assign(rf, { status: "invalid", invalidReason: reason, updatedAt: stamp });
+        syncReferralStatusesLocal();
+        toast("已標記未成立");
+      }
+      persist(); render();
+      return;
+    }
+
     if (action === "verify-member-fee" || action === "return-member-fee" || action === "cancel-member-fee") {
       ev.preventDefault();
       const f = (state.memberFees || []).find((x) => x.id === el.getAttribute("data-id"));
@@ -6138,8 +6992,18 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
         Object.assign(f, { status: "verified", verifiedAt: stamp, verifiedBy: sys().adminName, updatedAt: stamp });
         let ext = false;
         if (f.kind === "renewal") ext = tryExtendRenewal(f.renewalId);
-        else addNotice({ type: "member-fee", key: "mfee-ok:" + f.id, title: "會員費已核實", body: "已收到您的會員年費 " + money(f.amount) + "，謝謝！", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
-        toast(ext ? "已核實，續約截止日已延長一年" : "已核實");
+        else {
+          const uJoin = userById(f.userId);
+          const startJ = todayTaipei();
+          const endJ = addDaysYmd(addYearsYmd(startJ, 1), -1);
+          const nextLv = uJoin && uJoin.level === "vip" ? "vip" : "member";
+          if (uJoin) { uJoin.level = nextLv; uJoin.memberStart = startJ; uJoin.memberEnd = endJ; uJoin.updatedAt = stamp; }
+          const ma = memberAppsAll().find((a) => (f.appId && a.id === f.appId) || a.feeId === f.id || (a.userId === f.userId && a.status === "approved"));
+          if (ma) { ma.status = "completed"; ma.feeId = f.id; ma.updatedAt = stamp; }
+          const nOk = addNotice({ type: "member-fee", key: "mfee-ok:" + f.id, title: "會員年費繳費成功／已正式成為會員", body: "已確認收到您的會員年費 " + money(f.amount) + "，您已正式成為拾光舊物市集" + levelLabel(nextLv) + "！會員期間：" + ymdText(startJ) + " ～ " + ymdText(endJ) + "。", audience: { kind: "user", userId: f.userId }, createdBy: sys().adminName });
+          if (nOk) deliverAutoNotices([nOk]);
+        }
+        toast(ext ? "已核帳，續約截止日已延長一年" : "已核帳並正式升級會員");
       } else if (decision === "return") {
         if (f.status !== "reported") return;
         Object.assign(f, { status: "unpaid", note: "回報資料不符，請重新回報", updatedAt: stamp });
@@ -6381,6 +7245,13 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       return;
     }
     if (t.hasAttribute && t.hasAttribute("data-mfee-filter")) { view.mfeeFilter = t.value; render(); return; }
+    if (t.hasAttribute && t.hasAttribute("data-mapp-filter")) { view.mappFilter = t.value; render(); return; }
+    if (t.hasAttribute && t.hasAttribute("data-ref-filter")) {
+      const k = t.getAttribute("data-ref-filter");
+      if (k === "sess") { view.refFilterSess = t.value; if (view.params) { delete view.params.sessionId; delete view.params.id; } }
+      else if (k === "status") view.refFilterStatus = t.value;
+      render(); return;
+    }
     if (t.closest && t.closest("#notice-form")) {
       const pk = noticePick();
       if (t.name === "targetKind") {
@@ -6467,6 +7338,7 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12p
       if (card) card.innerHTML = list.map(vendorRowHtml).join("") || '<div class="empty">沒有符合的攤商</div>';
       return;
     }
+    if (ev.target.getAttribute && ev.target.getAttribute("data-ref-filter") === "q") { view.refFilterQ = ev.target.value; render(); const el = document.getElementById("ref-f-q"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
     if (ev.target.closest("#reg-form")) refreshRegFormPreview();
     if (ev.target.id === "s-start" || ev.target.id === "s-end") updateDayCountHint();
     if (ev.target.closest("#session-form")) updatePriorityPreview();
