@@ -1140,6 +1140,20 @@ tr.level-at-reg td { color: #5c4e40; }
 .refund-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .badge.warn { background: #fbe9d2; color: #8a4b08; }
 
+/* t70u：用電電器與瓦數、進場車牌、報名須知與同意事項、LINE 顯示名稱 */
+.power-field { margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: #fbf4e6; border: 1px solid #ecdcb8; }
+.power-field[hidden] { display: none; }
+.power-field .f, .plate-field .f { margin-top: 0; }
+.plate-field { margin-top: 10px; }
+.plate-toggle { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 600; }
+.terms-card { margin-top: 14px; border: 1px solid var(--brown-line); background: #faf6ed; }
+.terms-card h3 { margin-bottom: 8px; }
+.term-check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 15px; line-height: 1.55; cursor: pointer; }
+.term-check:first-of-type { border-top: 0; }
+.term-check input[type="checkbox"] { flex: 0 0 auto; width: 20px; height: 20px; margin-top: 2px; }
+.reg-power-line, .reg-plate-line { margin-top: 4px; }
+.line-name-line { color: #5c4e40; }
+
   </style>
 </head>
 <body>
@@ -1749,9 +1763,9 @@ tr.level-at-reg td { color: #5c4e40; }
     const sess = sessionById(sessionId);
     if (!sess) return "";
     const headers = [
-      "填寫時間", "最後更新時間", "會員編號", "真實姓名", "稱呼", "攤位名稱", "信箱", "電話", "居住區", "會員等級", "後台設定身分", "會員起始日", "會員截止日期",
+      "填寫時間", "最後更新時間", "會員編號", "真實姓名", "稱呼", "攤位名稱", "信箱", "電話", "居住區", "LINE 顯示名稱", "會員等級", "後台設定身分", "會員起始日", "會員截止日期",
       "室內或室外", "參加日期", "天數", "本場販售物品", "活動品調查",
-      "加租電力", "加租水", "加租桌子", "加租椅子", "加租傘具", "特殊加購", "備註",
+      "加租電力", "用電電器與瓦數", "加租水", "加租桌子", "加租椅子", "加租傘具", "特殊加購", "備註", "進場車牌號碼", "同意規範",
       "價格種類", "原價攤位費", "會員折扣", "加租合計", "保證金", "應繳總額", "繳費狀態", "錄取狀態",
       "匯款帳號後五碼", "匯款日期", "回報時間",
       "個資同意時間（台北）", "同意書版本", "活動影像用於宣傳",
@@ -1769,14 +1783,17 @@ tr.level-at-reg td { color: #5c4e40; }
           formatDateTime(r.submittedAt),
           formatDateTime(r.updatedAt || r.submittedAt),
           u.memberNo || "", u.realName || "", u.name, u.stallName || "", u.email, u.phone || "", u.district || "",
-          levelLabel(effectiveLevel(u)), levelLabel(u.level), u.memberStart || "", u.memberEnd || "", areaLabel(r.area), days, bd.dayCount || (r.days || []).length,
+          u.lineName || "", levelLabel(effectiveLevel(u)), levelLabel(u.level), u.memberStart || "", u.memberEnd || "", areaLabel(r.area), days, bd.dayCount || (r.days || []).length,
           r.goods || "",
           raffleCsvText(r),
           ads.electricity ? "是" : "",
+          ads.electricity ? (r.powerAppliances || "") : "",
           ads.water ? "是" : "",
           ads.table || 0, ads.chair || 0, ads.umbrella || 0,
           r.specialAddon ? "是" : "",
           r.note || "",
+          r.vehiclePlate || "",
+          r.agreedTerms === true ? "是" : "",
           priceKindOf(r), bd.listPrice ?? "", bd.discount ?? "", bd.addonTotal ?? "", bd.deposit ?? "", r.amount ?? "",
           r.status === "paid" ? "已繳" : "未繳",
           flowInfo(regFlow(r)).label,
@@ -3211,8 +3228,10 @@ tr.level-at-reg td { color: #5c4e40; }
     };
   }
 
-  function addonListHtml(sess, forArea, addons, locked) {
+  function addonListHtml(sess, forArea, addons, locked, powerOpts) {
     const list = offeredAddons(sess, forArea);
+    // 用電電器與瓦數：緊接在「加租電力」那一列下方（本位置沒有提供電力時不顯示）
+    const pf = powerOpts ? powerFieldHtml(powerOpts.existing, addons, locked, powerOpts.isAdmin) : "";
     if (!list.length) return '<p class="small">本場在此位置沒有可加租的項目。</p>';
     return '<div class="addon-list">' + list.map((def) => {
       const rec = sess.addons[def.id];
@@ -3221,7 +3240,8 @@ tr.level-at-reg td { color: #5c4e40; }
         const on = Number(addons[def.id] || 0) > 0;
         return '<div class="addon-row"><label class="lab" style="display:flex;align-items:center;gap:10px">' +
           '<input type="checkbox" name="addon-' + def.id + '"' + (on ? " checked" : "") + (locked ? " disabled" : "") + ">" +
-          "<span><b>加租" + escapeHtml(def.label) + "</b><span class=\"sub\">" + priceTxt + "，每檔一次</span></span></label></div>";
+          "<span><b>加租" + escapeHtml(def.label) + "</b><span class=\"sub\">" + priceTxt + "，每檔一次</span></span></label></div>" +
+          (def.id === "electricity" ? pf : "");
       }
       const qty = Number(addons[def.id] || 0);
       const cap = qtyCap(sess, def.id);
@@ -3253,6 +3273,58 @@ tr.level-at-reg td { color: #5c4e40; }
     ADDONS.forEach((def) => { if (Number(addons[def.id] || 0) > 0) out.push(def.label + (def.qtyType === "qty" && Number(addons[def.id]) > 1 ? " × " + Number(addons[def.id]) : "")); });
     if (Number((reg && reg.specialAddon) || 0) > 0) out.push("特殊加購");
     return out;
+  }
+
+  /* ===================== t70u：用電電器與瓦數、報名須知同意、進場車牌 ===================== */
+  const POWER_MAX = 200, PLATE_MAX = 40;
+  const POWER_REQUIRED_MSG = "加租電力請填寫使用電器名稱與消耗功率（瓦數）。";
+  const TERMS_REQUIRED_MSG = "請勾選同意所有報名須知與規範後再送出。";
+  const PLATE_REQUIRED_MSG = "請填寫進場汽／機車車牌號碼（無車輛進場請填「無」）。";
+  const REG_TERMS = [
+    "我確認本場販售品項與報名填寫的種類一致",
+    "我同意攤位位置尊重主辦單位安排",
+    "我願意參加並配合市集互動活動",
+    "我了解繳費前須確認檔期，非不可抗力因素取消，不接受保證金轉場或折抵，取消將扣留保證金作為違約及行政費，活動費與設備租賃費將退回",
+  ];
+  function powerFieldHtml(existing, addons, locked, isAdmin) {
+    const on = Number((addons || {}).electricity || 0) > 0;
+    const val = existing ? (existing.powerAppliances || "") : "";
+    return '<div class="power-field" id="power-field"' + (on ? "" : " hidden") + '>' +
+      '<label class="f" for="power-appliances">使用電器名稱與消耗功率（瓦數）' + (isAdmin ? "（選填）" : "（必填）") + "</label>" +
+      '<input id="power-appliances" name="powerAppliances" type="text" maxlength="' + POWER_MAX + '" autocomplete="off" value="' + escapeHtml(val) + '" placeholder="例如：LED 夾燈 15W、小電扇 35W（請勿使用高功率電器，避免跳電）"' + (locked ? " disabled" : "") + ">" +
+      '<p class="hint mb0">請列出您會使用的電器與瓦數，方便主辦方掌握現場用電量、避免跳電。</p></div>';
+  }
+  function syncPowerField(form) {
+    if (!form) return;
+    const box = form.querySelector("#power-field");
+    if (!box) return;
+    const cb = form.querySelector('[name="addon-electricity"]');
+    box.hidden = !(cb && cb.checked);
+  }
+  function plateFieldHtml(sess, existing, locked, isAdmin) {
+    if (!sess || !sess.needVehiclePlate) return "";
+    const val = existing ? (existing.vehiclePlate || "") : "";
+    return '<div class="plate-field" id="plate-field"><label class="f" for="vehicle-plate">進場汽／機車車牌號碼' + (isAdmin ? "（選填）" : "（必填）") + "</label>" +
+      '<input id="vehicle-plate" name="vehiclePlate" type="text" maxlength="' + PLATE_MAX + '" autocomplete="off" value="' + escapeHtml(val) + '" placeholder="例如：ABC-1234（若無開車或騎車進場請填「無」）"' + (locked ? " disabled" : "") + "></div>";
+  }
+  function termsCardHtml(existing, locked) {
+    const pre = !!(existing && existing.agreedTerms === true);
+    return '<div class="card terms-card" id="reg-terms"><h3>報名須知與同意事項（必填）</h3>' +
+      REG_TERMS.map((t, i) => '<label class="term-check"><input type="checkbox" name="agreedTerm' + (i + 1) + '" data-term="' + (i + 1) + '"' + (pre ? " checked" : "") + (locked ? " disabled" : "") + "> <span>" + escapeHtml(t) + "</span></label>").join("") +
+      "</div>";
+  }
+  function allTermsChecked(form) {
+    const boxes = Array.from(form.querySelectorAll('#reg-terms input[type="checkbox"]'));
+    return boxes.length === REG_TERMS.length && boxes.every((b) => b.checked);
+  }
+  /** 報名明細／後台列表顯示用：用電電器與瓦數、進場車牌號碼 */
+  function regExtrasLinesHtml(sess, reg, cls) {
+    if (!reg) return "";
+    const out = [];
+    const elec = Number((reg.addons || {}).electricity || 0) > 0;
+    if (elec) out.push('<div class="' + (cls || "sub") + ' reg-power-line" data-reg-power="' + reg.id + '"><b>用電電器與瓦數：</b>' + (reg.powerAppliances ? escapeHtml(reg.powerAppliances) : '<span class="warn-sub">未填寫</span>') + "</div>");
+    if ((sess && sess.needVehiclePlate) || reg.vehiclePlate) out.push('<div class="' + (cls || "sub") + ' reg-plate-line" data-reg-plate="' + reg.id + '"><b>進場車牌號碼：</b>' + (reg.vehiclePlate ? escapeHtml(reg.vehiclePlate) : '<span class="warn-sub">未填寫</span>') + "</div>");
+    return out.join("");
   }
 
   function registrationForm(sess, vendor, existing, opts) {
@@ -3324,13 +3396,15 @@ tr.level-at-reg td { color: #5c4e40; }
       '<p class="hint" id="raffle-hint">每次拾光舊物市集會請攤商提供物品作為現場活動抽獎用。請勿提供與使用尺寸相關的物品（例如衣服：若提供 S 號衣服，抽到的人非此尺碼就無法使用）。</p></div>' +
       addonReminder +
       '<label class="f">加租項目</label>' +
-      '<div id="addon-slot">' + addonListHtml(sess, area, addons, locked) + "</div>" +
+      '<div id="addon-slot">' + addonListHtml(sess, area, addons, locked, { existing: existing, isAdmin: isAdmin }) + "</div>" +
+      plateFieldHtml(sess, existing, locked, isAdmin) +
       '<div id="special-slot">' + specialBoxHtml(sess, specialOn, locked) + "</div>" +
       '<label class="f" for="reg-note">備註</label>' +
       '<textarea id="reg-note" name="reg-note" rows="3" maxlength="400" placeholder="想跟主辦方說的話，選填" ' + (locked ? "disabled " : "") + ">" + escapeHtml(note) + "</textarea>" +
       groupFormFieldHtml(sess, vendor, existing, isAdmin) +
       '<div id="breakdown-slot">' + breakdownHtml(bd, existing) + "</div>" +
       (existing && existing.submittedAt ? '<p class="small mt">填寫時間：' + escapeHtml(formatDateTime(existing.submittedAt)) + (existing.updatedAt && existing.updatedAt !== existing.submittedAt ? " · 最後更新：" + escapeHtml(formatDateTime(existing.updatedAt)) : "") + "</p>" : "") +
+      (isAdmin ? "" : termsCardHtml(existing, locked)) +
       err +
       (locked
         ? '<p class="okmsg mt">這筆報名已繳費，如需修改請洽主辦方。</p>'
@@ -3374,6 +3448,7 @@ tr.level-at-reg td { color: #5c4e40; }
     }
     const choice = choiceFromForm(form, sess);
     refreshRaffleSlot(form, choice.days);
+    syncPowerField(form);
     if (!vendor || vendor.role !== "vendor") return;
     const slot = document.getElementById("addon-slot");
     if (slot) {
@@ -3381,9 +3456,11 @@ tr.level-at-reg td { color: #5c4e40; }
       const prevArea = slot.getAttribute("data-area");
       if (prevArea !== choice.area) {
         slot.setAttribute("data-area", choice.area);
-        slot.innerHTML = addonListHtml(sess, choice.area, keep, false);
+        const pwKeep = slot.querySelector('[name="powerAppliances"]');
+        slot.innerHTML = addonListHtml(sess, choice.area, keep, false, { existing: { powerAppliances: pwKeep ? pwKeep.value : "" }, isAdmin: form.getAttribute("data-admin") === "1" });
       }
     }
+    syncPowerField(form);
     const bd = calcBreakdown(sess, effectiveLevel(vendor), choiceFromForm(form, sess));
     const rNoEl = form.querySelector('[name="refInviterNo"]');
     const rNameEl = form.querySelector('[name="refInviterName"]');
@@ -3548,7 +3625,7 @@ tr.level-at-reg td { color: #5c4e40; }
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       " <h1 class=\"greet\">我的資料</h1>" +
       (view.error ? '<div class="err" id="profile-error">' + escapeHtml(view.error) + "</div>" : "") +
-      '<p class="lead">可編輯真實姓名、稱呼、攤位名稱、電話、居住區、LINE@名稱與賣什麼。會員編號與信箱不能更改。</p>' +
+      '<p class="lead">可編輯真實姓名、稱呼、攤位名稱、電話、居住區、LINE 顯示名稱與賣什麼。會員編號與信箱不能更改。</p>' +
       profilePhotoHtml(u) +
       '<form data-action="save-profile">' +
         lockedField("profile-member-no", "會員編號", u.memberNo || "審核通過後產生") +
@@ -3562,8 +3639,8 @@ tr.level-at-reg td { color: #5c4e40; }
         '<input id="phone" name="phone" type="tel" value="' + escapeHtml(u.phone || "") + '" placeholder="例如 0912-000-000">' +
         '<label class="f" for="district">您是在哪一區的居民?(例如:台南市歸仁區)</label>' +
         '<input id="district" name="district" type="text" value="' + escapeHtml(u.district || "") + '" placeholder="例如:台南市歸仁區">' +
-        '<label class="f" for="lineName">LINE@名稱</label>' +
-        '<input id="lineName" name="lineName" type="text" value="' + escapeHtml(u.lineName || "") + '" placeholder="您的 LINE 顯示名稱">' +
+        '<label class="f" for="lineName">LINE 顯示名稱（選填）</label>' +
+        '<input id="lineName" name="lineName" type="text" maxlength="60" value="' + escapeHtml(u.lineName || "") + '" placeholder="例如：王小明 / 小明舊物"><p class="hint">您加入拾光官方 LINE@ 時顯示的名稱，方便客服與核帳對照</p>' +
         '<label class="f" for="sellDesc">簡單撰寫賣什麼</label>' +
         '<textarea id="sellDesc" name="sellDesc" rows="3" placeholder="例如：二手衣物、老件雜貨">' + escapeHtml(u.sellDesc || "") + "</textarea>" +
         '<label class="f" for="profile-email">信箱</label>' +
@@ -3720,6 +3797,7 @@ tr.level-at-reg td { color: #5c4e40; }
       vendorGroupCardHtml(sess, reg, u) +
       (reg.goods ? '<div class="card"><h3>本場販售物品</h3><p class="mb0">' + escapeHtml(reg.goods) + "</p></div>" : "") +
       '<div class="card" id="reg-raffle"><p class="mb0"><b>活動品：</b>' + raffleDisplayHtml(reg) + "</p></div>" +
+      (regExtrasLinesHtml(sess, reg, "mb0") ? '<div class="card" id="reg-extras">' + regExtrasLinesHtml(sess, reg, "mb0") + "</div>" : "") +
       (reg.note ? '<div class="card"><h3>備註</h3><p class="mb0">' + escapeHtml(reg.note) + "</p></div>" : "") +
       (reg.submittedAt ? '<p class="small">填寫時間：' + escapeHtml(formatDateTime(reg.submittedAt)) + "</p>" : "") +
       breakdownHtml(bd, reg) +
@@ -3785,6 +3863,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<div class="sub">審核狀態：<span class="badge ' + (v.status === "rejected" ? "no" : v.status === "pending" ? "sand" : "ok") + '">' + (ACCOUNT_STATUS[v.status || "approved"] || "已核准") + "</span>" + (v.realName ? " · 真實姓名：" + escapeHtml(v.realName) : "") + "</div>" +
         '<div class="sub">' + escapeHtml(v.stallName ? v.stallName + " · " : "") + escapeHtml(v.email) + "</div>" +
         '<div class="sub">居住區：' + escapeHtml(v.district || "尚未填寫") + "</div>" +
+        (v.lineName ? '<div class="sub line-name-line" data-line-name="' + v.id + '">LINE：' + escapeHtml(v.lineName) + "</div>" : "") +
         '<div class="sub consent-line">個資同意：' + (v.privacyConsentAt ? escapeHtml(formatDateTime(v.privacyConsentAt)) + "（台北）· 版本 " + escapeHtml(v.privacyConsentVersion || "舊版（未記錄版本）") : '<span class="badge sand">尚未記錄</span>') +
           " · 活動影像：" + escapeHtml(v.imagePromoConsent ? imageChoiceLabel(v.imagePromoConsent) : "尚未選擇") + "</div></div>" +
       '<div class="level-pick"><label class="mini" for="lv-' + v.id + '">調整身分</label>' +
@@ -3812,14 +3891,14 @@ tr.level-at-reg td { color: #5c4e40; }
     const q = (view.params.q || "").trim().toLowerCase();
     const list = allVendorAccounts().filter((v) => v.status !== "pending").filter((v) => {
       if (!q) return true;
-      return (v.name + v.stallName + v.email + v.phone + (v.district || "") + levelLabel(v.level) + levelLabel(effectiveLevel(v))).toLowerCase().includes(q);
+      return (v.name + v.stallName + v.email + v.phone + (v.district || "") + (v.realName || "") + (v.memberNo || "") + (v.lineName || "") + levelLabel(v.level) + levelLabel(effectiveLevel(v))).toLowerCase().includes(q);
     });
     return '<div class="shell admin">' + protoBar() +
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       " <h1 class=\"greet\">攤商名單</h1>" +
       '<p class="lead">「調整身分」是後台設定的身分；會員起訖日以台北日期計，起訖當天都算在內。今天不在期間內時，攤位費與報名順序都以非會員計。未繳報名會依今天的有效身分重算。</p>' +
       '<div style="display:flex;gap:8px;align-items:center" class="search">' +
-        '<input type="search" id="vendor-q" placeholder="搜尋姓名、信箱或攤位" value="' + escapeHtml(view.params.q || "") + '" style="flex:1">' +
+        '<input type="search" id="vendor-q" placeholder="搜尋姓名、信箱、攤位或 LINE 顯示名稱" value="' + escapeHtml(view.params.q || "") + '" style="flex:1">' +
         '<button type="button" class="btn primary sm" data-action="go" data-to="admin-vendor-new">新增</button>' +
       "</div>" +
       adminReviewHtml() +
@@ -4025,6 +4104,8 @@ tr.level-at-reg td { color: #5c4e40; }
         '<input id="s-payDeadline" name="payDeadline" type="date" value="' + escapeHtml(sess ? sess.payDeadline || "" : "") + '"></div>' +
       "</div>" +
       '<p class="hint">名額留空代表不限。錄取與已繳費佔名額。繳費期限前 ' + PAY_REMIND_DAYS + ' 天內，錄取待繳費的攤商會在通知中心收到繳費提醒；沒填期限就不會自動提醒。</p>' +
+      '<label class="enable plate-toggle" id="plate-toggle"><input type="checkbox" name="needVehiclePlate" id="s-needVehiclePlate"' + (sess && sess.needVehiclePlate ? " checked" : "") + "> 本場次需調查進場汽／機車車牌號碼</label>" +
+      '<p class="hint">勾選後，這一檔的報名表會出現「進場汽／機車車牌號碼」必填欄位。</p>' +
       specialFields(sess) +
       priorityFields(sess) +
       err +
@@ -4084,6 +4165,7 @@ tr.level-at-reg td { color: #5c4e40; }
           '<div class="sub">' + levelLabel(effectiveLevel(u)) + " · " + areaLabel(r.area) + " · " + (bd.dayCount || r.days.length) + " 天" +
             (extra ? " · " + escapeHtml(extra) : "") + "</div>" +
           '<div class="sub raffle-line" data-raffle="' + r.id + '"><b>活動品：</b>' + raffleDisplayHtml(r) + "</div>" +
+          regExtrasLinesHtml(sess, r, "sub") +
           '<button type="button" class="preview-link" data-action="go" data-to="admin-reg" data-id="' + r.id + '" data-sid="' + sess.id + '">查看／編輯報名</button></div>' +
         '<div class="price">' + money(r.amount) + "<br>" + priceTagHtml(r) + "</div>" +
         '<div class="flow-pick"><label class="mini" for="fl-' + r.id + '">報名狀態</label>' +
@@ -4142,6 +4224,7 @@ tr.level-at-reg td { color: #5c4e40; }
       " <h1 class=\"greet\" style=\"font-size:26px\">" + (existing ? "編輯報名" : "幫攤商報名") + "</h1>" +
       '<p class="lead">' + escapeHtml(sess.title) + (existing && vendor.name ? " · " + escapeHtml(vendor.name) : "") +
         (existing && vendor.district ? "<br>居住區：" + escapeHtml(vendor.district) : "") +
+        (existing && vendor.lineName ? "<br>LINE 顯示名稱：" + escapeHtml(vendor.lineName) : "") +
         (existing && existing.submittedAt ? "<br>填寫時間：" + escapeHtml(formatDateTime(existing.submittedAt)) : "") +
         (existing && existing.updatedAt && existing.updatedAt !== existing.submittedAt ? " · 最後更新：" + escapeHtml(formatDateTime(existing.updatedAt)) : "") +
       "</p>" +
@@ -4937,7 +5020,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<label class="f" for="su-password2">確認密碼</label><input id="su-password2" name="password2" type="password" required minlength="8" autocomplete="new-password">' +
         signupPhotoHtml() +
         '<label class="f" for="su-district">居住區</label><input id="su-district" name="district" type="text" placeholder="例如:台南市歸仁區" value="' + dv("district") + '">' +
-        '<label class="f" for="su-lineName">LINE@名稱</label><input id="su-lineName" name="lineName" type="text" placeholder="您的 LINE 顯示名稱" value="' + dv("lineName") + '">' +
+        '<label class="f" for="su-lineName">LINE 顯示名稱（選填）</label><input id="su-lineName" name="lineName" type="text" maxlength="60" placeholder="例如：王小明 / 小明舊物" value="' + dv("lineName") + '"><p class="hint">您加入拾光官方 LINE@ 時顯示的名稱，方便客服與核帳對照</p>' +
         '<label class="f" for="su-sellDesc">簡單撰寫賣什麼</label><textarea id="su-sellDesc" name="sellDesc" rows="3" placeholder="例如：二手衣物、老件雜貨">' + dv("sellDesc") + "</textarea>" +
         '<div class="consents">' +
           '<div class="consent">' +
@@ -5900,6 +5983,7 @@ tr.level-at-reg td { color: #5c4e40; }
       restoreRegDraftPending = false;
       if (["vendor-register", "vendor-reg", "admin-reg", "admin-reg-new"].indexOf(view.name) >= 0) restoreRegFormDraft(restoreRegDraftPendingData);
       restoreRegDraftPendingData = null;
+      syncPowerField(document.getElementById("reg-form"));
     }
     updatePriorityPreview();
   }
@@ -5967,6 +6051,7 @@ tr.level-at-reg td { color: #5c4e40; }
       deposit: data.deposit === "" ? 0 : Number(data.deposit) || 0,
       capacity: data.capacity === "" || data.capacity == null ? "" : Math.max(0, Math.floor(Number(data.capacity) || 0)),
       payDeadline: data.payDeadline || "",
+      needVehiclePlate: !!(form.querySelector('[name="needVehiclePlate"]') && form.querySelector('[name="needVehiclePlate"]').checked),
       specialAddon: {
         offered: !!(form.querySelector('[name="special-offered"]') && form.querySelector('[name="special-offered"]').checked),
         price: data["special-price"] === "" || data["special-price"] === undefined ? DEFAULT_SPECIAL_PRICE : Number(data["special-price"]) || 0,
@@ -6043,7 +6128,22 @@ tr.level-at-reg td { color: #5c4e40; }
       const kept = existing && existing.addons ? existing.addons[def.id] : 0;
       choice.addons[def.id] = resolveQty(sess, def.id, choice.addons[def.id], kept);
     });
+    // t70u：用電電器與瓦數、進場車牌、報名須知同意
+    const powerEl = form.querySelector('[name="powerAppliances"]');
+    const elecOn = Number(choice.addons.electricity || 0) >= 1;
+    const powerVal = elecOn && powerEl ? String(powerEl.value || "").trim().slice(0, POWER_MAX) : "";
+    if (!isAdmin && elecOn && !powerVal) return { error: POWER_REQUIRED_MSG };
+    const plateEl = form.querySelector('[name="vehiclePlate"]');
+    const plateVal = plateEl ? String(plateEl.value || "").trim().slice(0, PLATE_MAX) : (existing ? (existing.vehiclePlate || "") : "");
+    if (!isAdmin && sess.needVehiclePlate && plateEl && !plateVal) return { error: PLATE_REQUIRED_MSG };
+    const termsOk = isAdmin ? false : allTermsChecked(form);
+    if (!isAdmin && !termsOk) return { error: TERMS_REQUIRED_MSG };
     const stamp = nowDate().toISOString();
+    const applyExtras = (reg) => {
+      reg.powerAppliances = powerVal;
+      if (plateEl || sess.needVehiclePlate) reg.vehiclePlate = plateVal;
+      if (!isAdmin && termsOk) { reg.agreedTerms = true; reg.agreedTermsAt = stamp; }
+    };
     if (existing) {
       existing.area = choice.area;
       existing.days = choice.days.slice().sort();
@@ -6052,6 +6152,7 @@ tr.level-at-reg td { color: #5c4e40; }
       existing.goods = choice.goods || "";
       existing.note = choice.note || "";
       setRegRaffle(existing, choice.raffleItems);
+      applyExtras(existing);
       if (!existing.submittedAt) existing.submittedAt = stamp;
       existing.updatedAt = stamp;
       if (resubmit && !isAdmin) {
@@ -6103,6 +6204,7 @@ tr.level-at-reg td { color: #5c4e40; }
       updatedAt: stamp,
     };
     setRegRaffle(reg, choice.raffleItems);
+    applyExtras(reg);
     if (!isAdmin && !REMOTE) {
       const refRes = validateAndBindReferralLocal(vendor, sess, reg, rawRefNo, rawRefName);
       if (!refRes.ok) return { error: refRes.error };
@@ -7334,7 +7436,7 @@ tr.level-at-reg td { color: #5c4e40; }
       view.params.q = ev.target.value;
       const card = $app.querySelector("#vendor-list");
       const q = ev.target.value.trim().toLowerCase();
-      const list = allVendorAccounts().filter((v) => v.status !== "pending").filter((v) => !q || (v.name + v.stallName + v.email + v.phone + (v.district || "") + levelLabel(v.level) + levelLabel(effectiveLevel(v))).toLowerCase().includes(q));
+      const list = allVendorAccounts().filter((v) => v.status !== "pending").filter((v) => !q || (v.name + v.stallName + v.email + v.phone + (v.district || "") + (v.realName || "") + (v.memberNo || "") + (v.lineName || "") + levelLabel(v.level) + levelLabel(effectiveLevel(v))).toLowerCase().includes(q));
       if (card) card.innerHTML = list.map(vendorRowHtml).join("") || '<div class="empty">沒有符合的攤商</div>';
       return;
     }
