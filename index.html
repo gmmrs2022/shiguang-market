@@ -1154,6 +1154,15 @@ tr.level-at-reg td { color: #5c4e40; }
 .reg-power-line, .reg-plate-line { margin-top: 4px; }
 .line-name-line { color: #5c4e40; }
 
+/* 後台刪除攤商／刪除場次 */
+.preview-link.danger-link { color: #a23b2a; text-decoration: underline; text-underline-offset: 2px; }
+.vendor-row .row-acts { flex-wrap: wrap; row-gap: 6px; }
+.danger-zone { margin-top: 18px; border: 1px dashed #d9a39a; background: #fdf6f4; }
+.danger-zone h3 { color: #a23b2a; }
+.vendor-row .meta-line { flex-wrap: wrap; }
+.vendor-row .meta-line .small { flex: 1 1 100%; }
+.vendor-row .meta-line .row-acts { margin-left: auto; }
+
   </style>
 </head>
 <body>
@@ -3883,7 +3892,8 @@ tr.level-at-reg td { color: #5c4e40; }
         '<button type="button" class="btn sm soft" data-action="save-member-dates" data-id="' + v.id + '">儲存期間</button>' +
         '<button type="button" class="preview-link" data-action="go" data-to="admin-violations" data-id="' + v.id + '">違規紀錄</button>' +
         (REMOTE ? '<button type="button" class="preview-link" data-action="admin-reset-pw" data-id="' + v.id + '">重設密碼</button>' : "") +
-        (REMOTE ? "" : '<button type="button" class="preview-link" data-action="preview" data-id="' + v.id + '">預覽攤商畫面</button>') + "</div></div>" +
+        (REMOTE ? "" : '<button type="button" class="preview-link" data-action="preview" data-id="' + v.id + '">預覽攤商畫面</button>') +
+        '<button type="button" class="preview-link danger-link" data-action="delete-vendor" data-id="' + v.id + '" aria-label="刪除攤商 ' + escapeHtml(v.name) + '">刪除</button>' + "</div></div>" +
     "</div>";
   }
 
@@ -3956,6 +3966,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<div class="actions">' +
           '<button type="button" class="btn sm primary" data-action="go" data-to="admin-session" data-id="' + s.id + '">收款總覽</button>' +
           '<button type="button" class="btn sm soft" data-action="go" data-to="admin-session-edit" data-id="' + s.id + '">場次設定</button>' +
+          '<button type="button" class="btn sm danger" data-action="delete-session" data-id="' + s.id + '" data-from="list" aria-label="刪除場次 ' + escapeHtml(s.title) + '">刪除場次</button>' +
         "</div></article>";
     }).join("");
 
@@ -4134,6 +4145,9 @@ tr.level-at-reg td { color: #5c4e40; }
       '<p class="lead">' + escapeHtml(sess.title) + " · " + formatRange(sess.start, sess.end) + "<br>這裡填的單日價與加租金額，會套用到尚未繳費的報名。降低數量上限時，已超過上限的報名不會被自動改掉。</p>" +
       sessionOverCapWarningHtml(sess) +
       sessionForm(sess) +
+      '<div class="card danger-zone" id="session-danger-zone"><h3>刪除這個場次</h3>' +
+        '<p class="hint">刪除後，這個場次和它的所有報名、邀請、退款與相關通知都會一起移除，無法復原。適合用來清除測試場次。</p>' +
+        '<button type="button" class="btn sm danger" data-action="delete-session" data-id="' + sess.id + '" data-from="edit">刪除場次</button></div>' +
       tabbar("admin", "admin-sessions") +
     "</div>";
   }
@@ -4206,6 +4220,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<button type="button" class="btn sm soft" data-action="go" data-to="admin-session-edit" data-id="' + sess.id + '">場次設定</button>' +
         '<button type="button" class="btn sm primary" data-action="go" data-to="admin-reg-new" data-id="' + sess.id + '">幫攤商報名</button>' +
         '<button type="button" class="btn sm" data-action="export-csv" data-id="' + sess.id + '">匯出 CSV（試算表）</button>' +
+        '<button type="button" class="btn sm danger" data-action="delete-session" data-id="' + sess.id + '" data-from="detail">刪除場次</button>' +
       "</div>" +
       '<div class="card">' + (list || '<div class="empty">' + (allRows.length ? "這個篩選下沒有報名" : "還沒有人報名這一檔") + "</div>") + "</div>" +
       adminGroupPairsHtml(sess) +
@@ -7293,6 +7308,16 @@ tr.level-at-reg td { color: #5c4e40; }
       applyFlowChange(el.getAttribute("data-id"), el.getAttribute("data-flow"));
       return;
     }
+    if (action === "delete-vendor") {
+      ev.preventDefault();
+      handleDeleteVendor(el.getAttribute("data-id"));
+      return;
+    }
+    if (action === "delete-session") {
+      ev.preventDefault();
+      handleDeleteSession(el.getAttribute("data-id"), el.getAttribute("data-from") || "");
+      return;
+    }
     if (action === "admin-reset-pw") {
       ev.preventDefault();
       const u = userById(el.getAttribute("data-id"));
@@ -7457,6 +7482,141 @@ tr.level-at-reg td { color: #5c4e40; }
       view.params = land.params;
     }
     render();
+  }
+
+  /* ----- 後台：刪除攤商／刪除場次（兩段確認） ----- */
+  function paidRegCount(regs) {
+    return regs.filter((r) => regFlow(r) === "paid").length;
+  }
+
+  function confirmDeleteVendor(v) {
+    const regs = state.registrations.filter((r) => r.vendorId === v.id);
+    const paid = paidRegCount(regs);
+    const lines = [
+      "要刪除攤商嗎？",
+      "",
+      "攤商：" + v.name + (v.memberNo ? "（" + v.memberNo + "）" : "（未編號）"),
+      "Email：" + (v.email || "未填"),
+      "報名紀錄：" + regs.length + " 筆",
+    ];
+    if (paid) lines.push("⚠️ 注意：此攤商有 " + paid + " 筆「已繳費」報名！");
+    lines.push("", "刪除後會一併移除這個攤商帳號，以及他的報名、違規紀錄、會員費、會員申請、好友邀請與退款、個人通知等相關資料，且無法復原。");
+    if (!confirm(lines.join("\n"))) return false;
+    return confirm("再次確認：確定要永久刪除攤商「" + v.name + "」嗎？\n\n這個動作無法復原。");
+  }
+
+  function confirmDeleteSession(sess) {
+    const regs = state.registrations.filter((r) => r.sessionId === sess.id);
+    const paid = paidRegCount(regs);
+    const lines = [
+      "要刪除場次嗎？",
+      "",
+      "場次：" + sess.title,
+      "日期：" + formatRange(sess.start, sess.end),
+      "報名紀錄：" + regs.length + " 筆",
+    ];
+    if (paid) lines.push("⚠️ 注意：此場次有 " + paid + " 筆「已繳費」報名！");
+    lines.push("", "刪除後會永久移除這個場次，以及這一檔的所有報名、好友邀請、邀請退款與相關通知，且無法復原。");
+    if (!confirm(lines.join("\n"))) return false;
+    return confirm("再次確認：確定要永久刪除場次「" + sess.title + "」嗎？\n\n這個動作無法復原。");
+  }
+
+  function isAdminNow() {
+    const me = currentUser();
+    return !!(me && me.role === "admin");
+  }
+
+  function removeVendorLocally(id) {
+    const removedNoticeIds = {};
+    state.notifications = (state.notifications || []).filter((n) => {
+      const a = n.audience || {};
+      if (a.kind === "user" && a.userId === id) { removedNoticeIds[n.id] = true; return false; }
+      if (a.kind === "users" && Array.isArray(a.userIds) && a.userIds.indexOf(id) >= 0) n.audience = Object.assign({}, a, { userIds: a.userIds.filter((x) => x !== id) });
+      return true;
+    });
+    state.users = state.users.filter((u) => !(u.id === id && u.role !== "admin"));
+    state.registrations = state.registrations.filter((r) => r.vendorId !== id);
+    ["violations", "renewals", "memberFees", "memberApps", "sendLogs"].forEach((k) => {
+      if (Array.isArray(state[k])) state[k] = state[k].filter((x) => x.userId !== id && x.vendorId !== id);
+    });
+    if (Array.isArray(state.referrals)) state.referrals = state.referrals.filter((rf) => rf.inviterId !== id && rf.inviteeId !== id);
+    if (Array.isArray(state.referralRefunds)) state.referralRefunds = state.referralRefunds.filter((rr) => rr.inviterId !== id);
+    if (Array.isArray(state.groupPairs)) state.groupPairs = state.groupPairs.filter((p) => p.inviterId !== id && p.friendId !== id);
+    if (state.noticeReads && state.noticeReads[id]) delete state.noticeReads[id];
+    Object.keys(state.noticeReads || {}).forEach((uid) => {
+      Object.keys(removedNoticeIds).forEach((nid) => { delete state.noticeReads[uid][nid]; });
+    });
+  }
+
+  function removeSessionLocally(id) {
+    const removedNoticeIds = {};
+    state.sessions = state.sessions.filter((x) => x.id !== id);
+    state.registrations = state.registrations.filter((r) => r.sessionId !== id);
+    if (Array.isArray(state.referrals)) state.referrals = state.referrals.filter((rf) => rf.sessionId !== id);
+    if (Array.isArray(state.referralRefunds)) state.referralRefunds = state.referralRefunds.filter((rr) => rr.sessionId !== id);
+    if (Array.isArray(state.groupPairs)) state.groupPairs = state.groupPairs.filter((p) => p.sessionId !== id);
+    state.notifications = (state.notifications || []).filter((n) => {
+      const a = n.audience || {};
+      if (n.sessionId === id || (a.kind === "session" && a.sessionId === id)) { removedNoticeIds[n.id] = true; return false; }
+      return true;
+    });
+    if (Array.isArray(state.sendLogs)) state.sendLogs = state.sendLogs.filter((l) => !removedNoticeIds[l.noticeId]);
+    Object.keys(state.noticeReads || {}).forEach((uid) => {
+      Object.keys(removedNoticeIds).forEach((nid) => { delete state.noticeReads[uid][nid]; });
+    });
+  }
+
+  async function remoteBeforeDelete() {
+    // 先把尚未同步的修改送出，避免刪除後被舊資料蓋回
+    clearTimeout(remote.timer);
+    if (remote.dirty || remote.inflight) {
+      try { await flushSync(); } catch (e) { /* 下面仍會以伺服器回傳的資料為準 */ }
+    }
+  }
+
+  function handleDeleteVendor(id) {
+    if (!isAdminNow()) return;
+    const v = userById(id);
+    if (!v || v.role === "admin") return;
+    if (!confirmDeleteVendor(v)) return;
+    const name = v.name;
+    if (REMOTE) {
+      remoteBeforeDelete().then(() => remoteCall({ action: "deleteVendor", token: remote.token, vendorId: id })).then((res) => {
+        if (!res || !res.ok) { toast((res && res.error) || "刪除失敗"); return; }
+        if (res.snapshot) applySnapshot(res.snapshot);
+        toast("已刪除攤商「" + name + "」");
+        go("admin-vendors", view.params.q ? { q: view.params.q } : {});
+      }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+      return;
+    }
+    removeVendorLocally(id);
+    persist();
+    toast("已刪除攤商「" + name + "」");
+    go("admin-vendors", view.params.q ? { q: view.params.q } : {});
+  }
+
+  function handleDeleteSession(id, from) {
+    if (!isAdminNow()) return;
+    const sess = sessionById(id);
+    if (!sess) return;
+    if (!confirmDeleteSession(sess)) return;
+    const title = sess.title;
+    const after = () => {
+      toast("已刪除場次「" + title + "」");
+      if (from === "list" && view.name === "admin-sessions") render();
+      else go("admin-sessions");
+    };
+    if (REMOTE) {
+      remoteBeforeDelete().then(() => remoteCall({ action: "deleteSession", token: remote.token, sessionId: id })).then((res) => {
+        if (!res || !res.ok) { toast((res && res.error) || "刪除失敗"); return; }
+        if (res.snapshot) applySnapshot(res.snapshot);
+        after();
+      }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+      return;
+    }
+    removeSessionLocally(id);
+    persist();
+    after();
   }
 
   window.__shiguang = {
