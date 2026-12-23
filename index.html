@@ -1163,6 +1163,20 @@ tr.level-at-reg td { color: #5c4e40; }
 .vendor-row .meta-line .small { flex: 1 1 100%; }
 .vendor-row .meta-line .row-acts { margin-left: auto; }
 
+/* t75u：後台會員申請審核卡片 — 申請人名字後面的違規／扣分徽章與評估資訊 */
+#member-app-admin .mapp-head { flex-wrap: wrap; align-items: center; row-gap: 6px; margin: 0 0 4px; }
+#member-app-admin .mapp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1 1 auto; min-width: 0; }
+#member-app-admin .mapp-who b { overflow-wrap: anywhere; }
+#member-app-admin .mapp-who .member-no { margin-left: 0; }
+#member-app-admin .mapp-vio { white-space: normal; max-width: 100%; }
+#member-app-admin .mapp-status { flex: none; margin-left: auto; }
+#member-app-admin .mapp-eval { margin-top: 2px; overflow-wrap: anywhere; }
+#member-app-admin .mapp-vio-sum { margin-top: 4px; padding: 4px 8px; border-radius: 8px; overflow-wrap: anywhere; }
+#member-app-admin .mapp-vio-sum.warn { background: #fbe9d2; color: #8a4b08; }
+#member-app-admin .mapp-vio-sum.danger { background: var(--rose); color: #a23b2a; }
+#member-app-admin .mapp-vio-link { margin-top: 4px; }
+#member-app-admin .mapp-vio-link .preview-link { font-size: 12px; }
+
   </style>
 </head>
 <body>
@@ -2386,6 +2400,41 @@ tr.level-at-reg td { color: #5c4e40; }
     return '<div class="mapp-box" id="mapp-box-' + where + '">' + body + "</div>";
   }
 
+  /** 後台會員申請卡片：申請人的違規／扣分徽章與參展評估資訊（只在後台顯示，攤商端不會看到分數） */
+  function memberAppViolationHtml(a, u) {
+    const vs = violationSummary(a.userId);
+    let cls = "ok", text = "無違規", level = "none";
+    if (vs.major) {
+      cls = "no"; level = "major";
+      text = (vs.points === 0 && vs.strikes === 0) ? "重大違規" : "重大違規（扣 " + vs.points + " 分／計 " + vs.strikes + " 次）";
+    } else if (vs.list.length > 0) {
+      const severe = vs.strikes >= 2 || vs.points >= 10;
+      cls = severe ? "no" : "warn"; level = severe ? "danger" : "warn";
+      text = "違規 " + vs.list.length + " 筆・扣 " + vs.points + " 分" + (vs.strikes ? "・計 " + vs.strikes + " 次" : "");
+    }
+    const badge = '<span class="badge mapp-vio ' + cls + '" data-vio-level="' + level + '">' + escapeHtml(text) + "</span>";
+    const bits = [];
+    if (u) {
+      const display = u.realName || u.name || "";
+      const stall = u.stallName && u.stallName !== display ? u.stallName : (u.name && u.realName && u.name !== u.realName ? u.name : "");
+      if (stall) bits.push("攤位：" + escapeHtml(stall));
+      if (u.lineName) bits.push("LINE：" + escapeHtml(u.lineName));
+    }
+    const regs = (state.registrations || []).filter((r) => r.vendorId === a.userId);
+    const paidSessions = new Set(regs.filter((r) => regPaid(r)).map((r) => r.sessionId));
+    const total = regs.filter((r) => regFlow(r) !== "cancelled").length;
+    bits.push("已繳費參展 " + paidSessions.size + " 場");
+    bits.push("總報名 " + total + " 筆" + (regs.length > total ? "（另有已取消 " + (regs.length - total) + " 筆）" : ""));
+    let info = '<div class="small mapp-eval" data-mapp-eval="' + escapeHtml(a.userId) + '">' + bits.join(" · ") + "</div>";
+    if (vs.list.length > 0) {
+      const recent = vs.list.slice().sort((x, y) => String(y.date || y.at || "").localeCompare(String(x.date || x.at || "")) || String(y.at || "").localeCompare(String(x.at || "")))[0];
+      info += '<div class="small mapp-vio-sum' + (level === "warn" ? " warn" : " danger") + '" data-mapp-vio-sum="' + escapeHtml(a.userId) + '">' + escapeHtml(vs.stage) +
+        (recent ? "｜最近一筆：" + escapeHtml(ymdText(normYmd(recent.date) || recent.date || "")) + " " + escapeHtml(recent.label || recent.item || "") : "") + "</div>";
+    }
+    info += '<div class="mapp-vio-link"><button type="button" class="preview-link" data-action="go" data-to="admin-violations" data-id="' + escapeHtml(a.userId) + '">查看違規紀錄</button></div>';
+    return { badge: badge, info: info };
+  }
+
   /** Item 8 後台會員申請審核卡片（放在攤商名單 → 會員費上方） */
   function adminMemberAppsHtml() {
     const filter = view.mappFilter || "pending";
@@ -2396,8 +2445,10 @@ tr.level-at-reg td { color: #5c4e40; }
     const rows = list.map((a) => {
       const u = userById(a.userId);
       const fee = a.feeId ? (state.memberFees || []).find((f) => f.id === a.feeId) : null;
+      const vio = memberAppViolationHtml(a, u);
       return '<div class="mfee-item" data-mapp="' + a.id + '">' +
-        '<div class="rowh"><b>' + escapeHtml(u ? (u.realName || u.name) : a.userId) + ' <span class="member-no">' + escapeHtml(u ? u.memberNo || "" : "") + '</span></b><span class="badge ' + (MAPP_BADGE[a.status] || "sand") + '">' + escapeHtml(MAPP_LABEL[a.status] || a.status) + "</span></div>" +
+        '<div class="rowh mapp-head"><div class="mapp-who"><b>' + escapeHtml(u ? (u.realName || u.name) : a.userId) + '</b> <span class="member-no">' + escapeHtml(u ? u.memberNo || "" : "") + '</span> ' + vio.badge + '</div><span class="badge mapp-status ' + (MAPP_BADGE[a.status] || "sand") + '">' + escapeHtml(MAPP_LABEL[a.status] || a.status) + "</span></div>" +
+        vio.info +
         '<div class="small">申請時間：' + escapeHtml(formatDateTime(a.appliedAt)) + (fee ? " · 年費狀態：" + escapeHtml(MFEE_LABEL[fee.status] || fee.status) : "") + "</div>" +
         (a.note ? '<div class="small">備註：' + escapeHtml(a.note) + "</div>" : "") +
         (a.status === "pending" ? '<div class="actions"><button type="button" class="btn sm primary" data-action="approve-member-app" data-id="' + a.id + '">審核通過（寄匯款資訊）</button>' +
