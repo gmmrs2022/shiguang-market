@@ -1196,13 +1196,22 @@ tr.level-at-reg td { color: #5c4e40; }
 #session-announce-card h3 { margin-top: 0; }
 .grp-status { white-space: nowrap; }
 /* 載入中旋轉圖示 */
-.loading-overlay { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; background: rgba(43, 35, 29, 0.22); pointer-events: auto; touch-action: none; }
+.loading-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; background: rgba(43, 35, 29, 0.22); pointer-events: auto; touch-action: none; }
 .loading-overlay[hidden] { display: none; }
 .loading-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 24px; border-radius: 16px; background: var(--card); box-shadow: 0 8px 28px rgba(43, 35, 29, 0.22); border: 1px solid var(--line); min-width: 150px; }
 .loading-ring { width: 38px; height: 38px; border-radius: 50%; border: 4px solid var(--sand); border-top-color: var(--brick); border-right-color: var(--brown-line); animation: sg-spin 0.85s linear infinite; }
 .loading-text { font-size: 14px; color: var(--brick-d); font-weight: 500; }
 @keyframes sg-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .loading-ring { animation-duration: 2.4s; } }
+/* t78u：載入較久時的提示、照片預覽載入中、縮圖尚未載入時的小旋轉圖 */
+.loading-slow { font-size: 12px; color: var(--muted, #7a6a5c); text-align: center; line-height: 1.5; max-width: 220px; }
+.loading-slow[hidden] { display: none; }
+.photo-viewer-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 220px; min-height: 180px; color: var(--brick-d); font-size: 14px; }
+.photo-viewer-msg { display: flex; align-items: center; justify-content: center; min-width: 220px; min-height: 140px; padding: 12px; color: var(--brick-d); font-size: 14px; }
+.photo-thumb { position: relative; }
+.photo-thumb img:not([src]) { background: #f3ece4; color: transparent; }
+.photo-thumb:has(img:not([src]))::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid var(--sand); border-top-color: var(--brick); animation: sg-spin 0.85s linear infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .photo-thumb:has(img:not([src]))::after { animation-duration: 2.4s; } }
 
   </style>
 </head>
@@ -1976,7 +1985,7 @@ tr.level-at-reg td { color: #5c4e40; }
     if (!u || !u.photo) return '<span class="photo-none" data-photo-none="' + (u ? u.id : "") + '">尚未上傳照片</span>';
     const src = photoSrcOf(u);
     return '<button type="button" class="photo-thumb ' + (size || "") + '" data-action="view-photo" data-id="' + u.id + '" aria-label="查看' + escapeHtml(u.name || "") + '的擺攤照">' +
-      '<img data-photo-user="' + u.id + '" data-photo-ref="' + escapeHtml(u.photo) + '" ' + (src ? 'src="' + src + '" ' : "") + 'alt="擺攤照／物品照"></button>';
+      '<img data-photo-user="' + u.id + '" data-photo-ref="' + escapeHtml(u.photo) + '" ' + (src ? 'src="' + src + '" ' : "") + 'alt="擺攤照／物品照"></button>'; // t78u：尚未載入時由 CSS 在縮圖內顯示小旋轉圖
   }
   /** t76u：後台審核攤位時，顯示攤商基本資料的擺攤照／物品照（縮圖＋連結，開啟既有照片預覽）。 */
   function reviewPhotoHtml(u) {
@@ -2001,10 +2010,12 @@ tr.level-at-reg td { color: #5c4e40; }
         if (res && res.ok && res.dataUrl) {
           photoCache[ref] = res.dataUrl;
           document.querySelectorAll('img[data-photo-ref="' + ref + '"]').forEach((x) => { x.src = res.dataUrl; });
-          const big = document.querySelector('#photo-viewer img[data-photo-ref="' + ref + '"]');
-          if (big) big.src = res.dataUrl;
+          if (photoViewer && document.getElementById("photo-viewer-loading")) { const vu = userById(photoViewer); if (vu && vu.photo === ref) render(); }
+        } else {
+          photoCache[ref] = false;
+          photoViewerFailed(ref);
         }
-      }).catch(() => {});
+      }).catch(() => { photoCache[ref] = false; photoViewerFailed(ref); });
     });
   }
   function signupPhotoHtml() {
@@ -4961,7 +4972,7 @@ tr.level-at-reg td { color: #5c4e40; }
         if (reg.breakdown) reg.breakdown.levelAtReg = reg.levelAtReg;
         addNotice({
           type: "pay-success", title: sess.title + "｜繳費成功",
-          body: "已確認收到您的款項 " + money(reg.amount) + "，報名手續已完成，行前通知與場地圖預計於活動當周三或四通知哦。",
+          body: "已確認收到您的款項 " + money(reg.amount) + "，報名手續已完成，行前通知與場地圖預計於活動當週三或四通知哦。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "rejected") {
@@ -5076,7 +5087,7 @@ tr.level-at-reg td { color: #5c4e40; }
         regReportFormHtml(reg) + "</div>";
     }
     if (f === "paid") {
-      return '<div class="member-status" id="flow-info">🟢 已繳費，活動當周三或週四會收到市集注意事項與位置圖。</div>';
+      return '<div class="member-status" id="flow-info">🟢 已繳費，活動當週三或週四會收到市集注意事項與位置圖。</div>';
     }
     const before = (f === "pending" || f === "waitlist")
       ? '<div class="card bank-box pending-pay" id="pay-before-approval"><h3>' + (f === "pending" ? "審核中" : "候補中") + "</h3>" +
@@ -5780,13 +5791,42 @@ tr.level-at-reg td { color: #5c4e40; }
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
     el.setAttribute("aria-busy", "false");
-    el.innerHTML = '<div class="loading-card"><span class="loading-ring" aria-hidden="true"></span><span class="loading-text" id="loading-text">處理中，請稍候…</span></div>';
+    el.innerHTML = '<div class="loading-card"><span class="loading-ring" aria-hidden="true"></span><span class="loading-text" id="loading-text">處理中，請稍候…</span><span class="loading-slow" id="loading-slow" hidden>連線較慢，請稍候…（請勿重複點擊）</span></div>';
     document.body.appendChild(el);
     return el;
   }
+  const LOADING_LABELS = {
+    bootstrap: "載入中，請稍候…",
+    login: "登入中，請稍候…",
+    signup: "送出申請中，請稍候…",
+    sync: "儲存中，請稍候…",
+    savePhoto: "上傳照片中，請稍候…",
+    compressPhoto: "處理照片中，請稍候…",
+    announceNewSession: "寄送通知中，請稍候…",
+    processMailQueue: "寄送通知中，請稍候…",
+    sendNotice: "寄送通知中，請稍候…",
+    deleteVendor: "刪除中，請稍候…",
+    deleteSession: "刪除中，請稍候…",
+  };
+  const LOADING_SLOW_MS = 8000;
+  let loadingSlowTimer = null;
   function loadingLabel(payload) {
     const a = payload && payload.action;
-    return a === "bootstrap" || a === "login" ? "載入中，請稍候…" : "處理中，請稍候…";
+    return (a && LOADING_LABELS[a]) || "處理中，請稍候…";
+  }
+  function clearLoadingSlow() {
+    if (loadingSlowTimer) { clearTimeout(loadingSlowTimer); loadingSlowTimer = null; }
+    const h = document.getElementById("loading-slow");
+    if (h) h.hidden = true;
+  }
+  function armLoadingSlow() {
+    if (loadingSlowTimer) return;
+    loadingSlowTimer = setTimeout(() => {
+      loadingSlowTimer = null;
+      const el = document.getElementById("loading-overlay");
+      const h = document.getElementById("loading-slow");
+      if (h && el && !el.hidden && activeLoadingCount > 0) h.hidden = false;
+    }, LOADING_SLOW_MS);
   }
   function loadingStart(payload) {
     activeLoadingCount += 1;
@@ -5794,6 +5834,8 @@ tr.level-at-reg td { color: #5c4e40; }
     if (activeLoadingCount === 1) {
       const t = el.querySelector(".loading-text");
       if (t) t.textContent = loadingLabel(payload);
+      clearLoadingSlow();
+      armLoadingSlow();
     }
     el.hidden = false;
     el.setAttribute("aria-busy", "true");
@@ -5802,6 +5844,7 @@ tr.level-at-reg td { color: #5c4e40; }
   function loadingEnd() {
     activeLoadingCount = Math.max(0, activeLoadingCount - 1);
     if (activeLoadingCount > 0) return;
+    clearLoadingSlow();
     const el = document.getElementById("loading-overlay");
     if (el) { el.hidden = true; el.setAttribute("aria-busy", "false"); }
     document.documentElement.classList.remove("is-loading");
@@ -5897,15 +5940,30 @@ tr.level-at-reg td { color: #5c4e40; }
     return !!(a && $app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
 
+  /* t78u：按下儲存／審核等按鈕後，persist() → scheduleSync() 會等 350ms 才送出 sync。
+     這段等待期間就先顯示載入圖示（只算一次，重複修改不會重複累加），等 flushSync 結束（成功、沒有變更、登入失效、失敗改為背景重試）再關閉。 */
+  let syncOverlayOn = false;
+  function syncOverlayShow() {
+    if (!REMOTE || !remote.token || syncOverlayOn) return;
+    syncOverlayOn = true;
+    loadingStart({ action: "sync" });
+  }
+  function syncOverlayHide() {
+    if (!syncOverlayOn) return;
+    syncOverlayOn = false;
+    loadingEnd();
+  }
   function scheduleSync() {
     if (!remote.token) return;
     remote.dirty = true;
     setSyncStatus("等待同步…");
+    syncOverlayShow();
     clearTimeout(remote.timer);
     remote.timer = setTimeout(flushSync, 350);
   }
 
   function handleAuthError(msg) {
+    syncOverlayHide();
     setToken("");
     state = emptyRemoteState();
     view = { name: "login", params: {}, flash: "", error: msg || "登入已過期，請重新登入。", draft: null, filter: "all" };
@@ -5913,10 +5971,10 @@ tr.level-at-reg td { color: #5c4e40; }
   }
 
   async function flushSync() {
-    if (remote.inflight) { remote.dirty = true; return; }
+    if (remote.inflight) { remote.dirty = true; return; } // 進行中的同步結束後會再處理（屆時關閉圖示）
     let changes = diffRemote();
     if (!changes && remote.sendNotices && remote.sendNotices.length) changes = {};
-    if (!changes) { remote.dirty = false; setSyncStatus("已同步"); return; }
+    if (!changes) { remote.dirty = false; setSyncStatus("已同步"); syncOverlayHide(); return; }
     remote.inflight = true;
     remote.dirty = false;
     setSyncStatus("同步中…");
@@ -5927,7 +5985,7 @@ tr.level-at-reg td { color: #5c4e40; }
       remote.sendNotices = [];
       if (!res || !res.ok) {
         const msg = (res && res.error) || "同步失敗";
-        if (/登入|權限|無法使用/.test(msg)) { handleAuthError(msg); return; }
+        if (/登入|權限|無法使用/.test(msg)) { handleAuthError(msg); syncOverlayHide(); return; }
         if (changes.sendNotices) remote.sendNotices = changes.sendNotices.concat(remote.sendNotices || []);
         throw new Error(msg);
       }
@@ -5939,13 +5997,14 @@ tr.level-at-reg td { color: #5c4e40; }
       }
       if (remote.dirty) {
         remote.base = makeBase(normalizedCopy(res.snapshot));
-        flushSync();
+        flushSync(); // 還有新的變更：圖示保持顯示，由下一輪結束時關閉
         return;
       }
       const keepView = view;
       applySnapshot(res.snapshot);
       view = keepView;
       setSyncStatus("已同步");
+      syncOverlayHide();
       if (!formFieldFocused()) render();
     } catch (err) {
       remote.inflight = false;
@@ -5954,6 +6013,7 @@ tr.level-at-reg td { color: #5c4e40; }
       remote.dirty = true;
       remote.retry += 1;
       setSyncStatus("同步失敗，" + Math.min(30, 5 * remote.retry) + " 秒後重試");
+      syncOverlayHide(); // 背景自動重試期間不擋住畫面
       clearTimeout(remote.timer);
       remote.timer = setTimeout(flushSync, Math.min(30, 5 * remote.retry) * 1000);
     }
@@ -5970,7 +6030,7 @@ tr.level-at-reg td { color: #5c4e40; }
   async function remotePull() {
     if (!remote.token || remote.inflight || remote.dirty || formFieldFocused()) return;
     try {
-      const res = await remoteCall({ action: "bootstrap", token: remote.token });
+      const res = await remoteCall({ action: "bootstrap", token: remote.token }, { quiet: true }); // 背景每 60 秒更新，不顯示載入圖示
       if (!res || !res.ok) { if (res && /登入|權限|無法使用/.test(res.error || "")) handleAuthError(res.error); return; }
       if (remote.inflight || remote.dirty) return;
       const before = JSON.stringify(makeBase(state));
@@ -6232,15 +6292,46 @@ tr.level-at-reg td { color: #5c4e40; }
     loadRemotePhotos();
   }
   let photoViewer = null;
+  let photoViewerFailedRef = "";
+  function photoViewerFailed(ref) {
+    if (!photoViewer) return;
+    const u = userById(photoViewer);
+    if (u && u.photo === ref && !photoSrcOf(u)) { photoViewerFailedRef = ref; render(); }
+  }
   function photoViewerHtml() {
     if (!photoViewer) return "";
     const u = userById(photoViewer);
     if (!u || !u.photo) return "";
     const src = photoSrcOf(u);
+    const failed = !src && photoViewerFailedRef === u.photo;
+    const media = src
+      ? '<img data-photo-user="' + u.id + '" data-photo-ref="' + escapeHtml(u.photo) + '" src="' + src + '" alt="擺攤照／物品照">'
+      : failed
+        ? '<div class="photo-viewer-msg" id="photo-viewer-msg" role="alert">照片載入失敗，請關閉後再試一次。</div>'
+        : '<div class="photo-viewer-loading" id="photo-viewer-loading" role="status" aria-live="polite"><span class="loading-ring" aria-hidden="true"></span><span>載入照片中，請稍候…</span></div>';
     return '<div class="photo-viewer" id="photo-viewer" data-action="close-photo" role="dialog" aria-label="擺攤照／物品照"><div class="photo-viewer-inner">' +
-      '<img data-photo-user="' + u.id + '" data-photo-ref="' + escapeHtml(u.photo) + '" ' + (src ? 'src="' + src + '" ' : "") + 'alt="擺攤照／物品照">' +
+      media +
       '<div class="small">' + escapeHtml((u.memberNo ? u.memberNo + " " : "") + (u.realName || u.name || "")) + " · 擺攤照／物品照</div>" +
       '<button type="button" class="btn sm" data-action="close-photo">關閉</button></div></div>';
+  }
+  /* t78u：開啟預覽時若雲端照片尚未載入，在預覽框內顯示旋轉圖；若縮圖先前載入失敗，這裡再試一次。 */
+  function ensureViewerPhoto() {
+    if (!photoViewer || !REMOTE || !remote.token) return;
+    const u = userById(photoViewer);
+    if (!u || !u.photo || /^data:/.test(u.photo) || photoSrcOf(u)) return;
+    const ref = u.photo;
+    if (photoCache[ref] === null) return; // 縮圖背景載入中，完成時會更新預覽
+    photoCache[ref] = null;
+    remoteCall({ action: "getPhoto", token: remote.token, userId: u.id }).then((res) => {
+      if (res && res.ok && res.dataUrl) {
+        photoCache[ref] = res.dataUrl;
+        document.querySelectorAll('img[data-photo-ref="' + ref + '"]').forEach((x) => { x.src = res.dataUrl; });
+        if (photoViewer) { const vu = userById(photoViewer); if (vu && vu.photo === ref) { photoViewerFailedRef = ""; render(); } }
+      } else {
+        photoCache[ref] = false;
+        photoViewerFailed(ref);
+      }
+    }).catch(() => { photoCache[ref] = false; photoViewerFailed(ref); });
   }
 
   function updateDayCountHint() {
@@ -6472,6 +6563,7 @@ tr.level-at-reg td { color: #5c4e40; }
     clearTimeout(remote.timer);
     for (let i = 0; i < 40 && remote.inflight; i++) await new Promise((r) => setTimeout(r, 150));
     if (diffRemote()) { try { await flushSync(); } catch (e) { /* 下面回報 */ } }
+    syncOverlayHide();
     remoteCall({ action: "setInviteCode", token: remote.token, regId: regId, code: code }).then((res) => {
       if (!res || !res.ok) { toast((res && res.error) || "邀請碼處理失敗"); return; }
       applySnapshot(res.snapshot);
@@ -7185,12 +7277,15 @@ tr.level-at-reg td { color: #5c4e40; }
     }
     if (action === "view-photo") {
       photoViewer = el.getAttribute("data-id");
+      photoViewerFailedRef = "";
       render();
+      ensureViewerPhoto();
       return;
     }
     if (action === "close-photo") {
       if (el.id === "photo-viewer" && ev.target.closest(".photo-viewer-inner") && !ev.target.closest('[data-action="close-photo"].btn')) return;
       photoViewer = null;
+      photoViewerFailedRef = "";
       render();
       return;
     }
@@ -7615,6 +7710,7 @@ tr.level-at-reg td { color: #5c4e40; }
       const file = t.files && t.files[0];
       if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
       if (!file) return;
+      loadingStart({ action: "compressPhoto" });
       compressImage(file).then((dataUrl) => {
         if (which === "signup") signupPhoto = dataUrl; else profilePhotoPending = dataUrl;
         if (prev) prev.innerHTML = '<img src="' + dataUrl + '" alt="照片預覽"><div class="small">預覽（已自動縮小）約 ' + Math.round(dataUrl.length * 0.75 / 1024) + " KB</div>";
@@ -7625,7 +7721,7 @@ tr.level-at-reg td { color: #5c4e40; }
         if (prev) prev.innerHTML = "";
         if (errEl) { errEl.hidden = false; errEl.textContent = e.message; }
         t.value = "";
-      });
+      }).finally(() => loadingEnd());
       return;
     }
     if (t.hasAttribute && t.hasAttribute("data-mfee-filter")) { view.mfeeFilter = t.value; render(); return; }
@@ -7829,6 +7925,7 @@ tr.level-at-reg td { color: #5c4e40; }
     if (remote.dirty || remote.inflight) {
       try { await flushSync(); } catch (e) { /* 下面仍會以伺服器回傳的資料為準 */ }
     }
+    syncOverlayHide();
   }
 
   function handleDeleteVendor(id) {
