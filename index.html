@@ -1177,6 +1177,33 @@ tr.level-at-reg td { color: #5c4e40; }
 #member-app-admin .mapp-vio-link { margin-top: 4px; }
 #member-app-admin .mapp-vio-link .preview-link { font-size: 12px; }
 
+/* ===== t76u ===== */
+/* 同意書鎖定 */
+#consent-card .consent-lock-note { margin-top: 10px; padding: 8px 10px; background: var(--sand); border-radius: 8px; color: var(--ink); }
+#consent-card #consent-locked-badge { font-size: 12px; vertical-align: middle; margin-left: 4px; }
+/* 續約尚未開放 */
+.renew-wait { color: var(--mute); font-size: 13px; margin: 6px 0 0; }
+.renew-wait.compact { font-size: 12.5px; }
+/* 後台審核：擺攤照 */
+.review-photo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; max-width: 100%; }
+.review-photo .photo-thumb { flex: 0 0 auto; }
+.review-photo-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.review-photo .drive-link { font-size: 12px; color: var(--mute); text-decoration: underline; }
+.review-photo.no-photo .photo-none { font-size: 12.5px; }
+/* 新場次公告選項 */
+.announce-opt { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--brown-line); border-radius: 10px; background: var(--card); }
+.announce-opt .hint { margin-bottom: 0; }
+#session-announce-card h3 { margin-top: 0; }
+.grp-status { white-space: nowrap; }
+/* 載入中旋轉圖示 */
+.loading-overlay { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; background: rgba(43, 35, 29, 0.22); pointer-events: auto; touch-action: none; }
+.loading-overlay[hidden] { display: none; }
+.loading-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 24px; border-radius: 16px; background: var(--card); box-shadow: 0 8px 28px rgba(43, 35, 29, 0.22); border: 1px solid var(--line); min-width: 150px; }
+.loading-ring { width: 38px; height: 38px; border-radius: 50%; border: 4px solid var(--sand); border-top-color: var(--brick); border-right-color: var(--brown-line); animation: sg-spin 0.85s linear infinite; }
+.loading-text { font-size: 14px; color: var(--brick-d); font-weight: 500; }
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-ring { animation-duration: 2.4s; } }
+
   </style>
 </head>
 <body>
@@ -1232,7 +1259,7 @@ tr.level-at-reg td { color: #5c4e40; }
   const ADDONS = [
     { id: "electricity", label: "電力", unit: "檔期", qtyType: "flag", defaultPrice: 100 },
     { id: "water", label: "水", unit: "檔期", qtyType: "flag", defaultPrice: null },
-    { id: "table", label: "桌子", unit: "張", qtyType: "qty", defaultPrice: 450 },
+    { id: "table", label: "桌子（122*60cm）", unit: "張", qtyType: "qty", defaultPrice: 450 },
     { id: "chair", label: "椅子", unit: "張", qtyType: "qty", defaultPrice: 50 },
     { id: "umbrella", label: "傘具", unit: "組", qtyType: "qty", defaultPrice: 500, outdoorOnly: true },
   ];
@@ -1951,6 +1978,17 @@ tr.level-at-reg td { color: #5c4e40; }
     return '<button type="button" class="photo-thumb ' + (size || "") + '" data-action="view-photo" data-id="' + u.id + '" aria-label="查看' + escapeHtml(u.name || "") + '的擺攤照">' +
       '<img data-photo-user="' + u.id + '" data-photo-ref="' + escapeHtml(u.photo) + '" ' + (src ? 'src="' + src + '" ' : "") + 'alt="擺攤照／物品照"></button>';
   }
+  /** t76u：後台審核攤位時，顯示攤商基本資料的擺攤照／物品照（縮圖＋連結，開啟既有照片預覽）。 */
+  function reviewPhotoHtml(u) {
+    if (!u) return "";
+    if (!u.photo) return '<div class="review-photo no-photo" data-review-photo="' + u.id + '"><span class="photo-none">尚未上傳擺攤照</span></div>';
+    const ref = String(u.photo);
+    const drive = REMOTE && !/^data:/.test(ref) && !/^demo:/.test(ref) && /^[\w-]{5,}$/.test(ref);
+    return '<div class="review-photo" data-review-photo="' + u.id + '">' + photoThumbHtml(u) +
+      '<span class="review-photo-links"><button type="button" class="preview-link" data-action="view-photo" data-id="' + u.id + '">查看擺攤照／物品照</button>' +
+      (drive ? '<a class="drive-link" href="https://drive.google.com/file/d/' + encodeURIComponent(ref) + '/view" target="_blank" rel="noopener noreferrer">開啟 Drive 原圖</a>' : "") +
+      "</span></div>";
+  }
   function loadRemotePhotos() {
     if (!REMOTE || !remote.token) return;
     document.querySelectorAll("img[data-photo-ref]").forEach((img) => {
@@ -2366,7 +2404,7 @@ tr.level-at-reg td { color: #5c4e40; }
     const gd = money(groupDaily());
     return '<p class="mc-p">非會員也不用擔心，我們準備了「好友邀請回饋（揪團優惠）」！</p>' +
       '<p class="mc-p">新攤友於報名時<b>單向填寫邀請人的會員編號與真實姓名</b>，新攤友報名即享揪團價 <b>' + gd + "／人／天</b>（若該場原價低於 " + gd + " 則維持原價）。</p>" +
-      '<p class="mc-p">邀請人報名時照原身分繳費；待雙方皆錄取、完成繳費並實際到場擺攤，由主辦方確認邀請成功後，<b>非會員邀請人由主辦方人工退還共同出席日期之攤位費差額</b>（每場最多退一次，同場成功 1～2 位皆合併計算一次）；一般會員與 VIP 邀請人維持會員價並累積成功人數，不另退差額。</p>' +
+      '<p class="mc-p">邀請人報名時照原身分繳費；待雙方皆錄取、完成繳費並實際到場擺攤，由主辦方確認邀請成功後，<b>非會員邀請人與新攤友在活動結束簽退時退還共同出席日之差額</b>（每場最多退一次，同場成功 1～2 位皆合併計算一次）；一般會員／VIP 則累積成功人數，不另退差額。</p>' +
       '<p class="mc-p"><b>⚠️ 好友邀請注意事項：</b></p>' +
       '<ul class="mc-list">' +
         "<li>被邀請人須為首次參加拾光舊物市集的新攤友（無實際出席紀錄、無主動邀請紀錄、終身限成功使用 1 次）。</li>" +
@@ -2503,7 +2541,7 @@ tr.level-at-reg td { color: #5c4e40; }
       topbar('<button type="button" class="linkish" data-action="logout">登出</button>') +
       '<button type="button" class="back" data-action="go" data-to="vendor-profile">← 回到我的資料</button>' +
       '<h1 class="greet" style="font-size:26px">我的邀請成就</h1>' +
-      '<p class="lead">邀請首次參加拾光的新攤友同場擺攤，雙方確認出席後累積成就，非會員邀請人另享人工退差額回饋。</p>' +
+      '<p class="lead">邀請首次參加拾光的新攤友同場擺攤，雙方確認出席後累積成就；非會員邀請人與新攤友在活動結束簽退時退還共同出席日之差額（每場最多退一次），一般會員／VIP 則累積成功人數。</p>' +
       '<div class="card" id="ref-my-code-card"><h3>我的會員編號</h3>' +
         '<div class="ref-code-hero"><span class="code" id="ref-my-member-no">' + escapeHtml(u.memberNo || "尚無編號") + '</span>' +
           '<button type="button" class="btn sm primary" id="copy-member-no-btn" data-action="copy-member-no" data-code="' + escapeHtml(u.memberNo || "") + '">複製編號</button></div>' +
@@ -2634,8 +2672,8 @@ tr.level-at-reg td { color: #5c4e40; }
     const asInviter = mine.filter((rf) => rf.inviterId === u.id && rf.status !== "invalid");
     let body = "";
     if (asInvitee) {
-      body += '<div class="grp-line" id="reg-ref-invitee">您是本場<b>被邀請的新攤友</b> · 邀請人：<b>' + escapeHtml((asInvitee.inviterMemberNo ? asInvitee.inviterMemberNo + " " : "") + (asInvitee.inviterName || "")) + '</b> · 狀態：<span class="badge ' + (REFST_BADGE[asInvitee.status] || "sand") + '">' + escapeHtml(REFST_LABEL[asInvitee.status] || asInvitee.status) + "</span>" +
-        (asInvitee.status === "invalid" && asInvitee.invalidReason ? "（" + escapeHtml(asInvitee.invalidReason) + "）" : "") + "</div>";
+      body += '<div class="grp-line" id="reg-ref-invitee">您是本場被邀請的新攤友：<b>' + escapeHtml((asInvitee.inviterMemberNo ? asInvitee.inviterMemberNo + " " : "") + (asInvitee.inviterName || "")) + '</b> <span class="grp-status">· 狀態：<span class="badge ' + (REFST_BADGE[asInvitee.status] || "sand") + '">' + escapeHtml(REFST_LABEL[asInvitee.status] || asInvitee.status) + "</span>" +
+        (asInvitee.status === "invalid" && asInvitee.invalidReason ? "（" + escapeHtml(asInvitee.invalidReason) + "）" : "") + "</span></div>";
     }
     if (asInviter.length) {
       body += '<div class="grp-line" id="reg-ref-inviter">您是本場<b>邀請人</b>（已邀請 ' + asInviter.length + " / 2 位）：" +
@@ -2646,8 +2684,11 @@ tr.level-at-reg td { color: #5c4e40; }
       body += '<div class="grp-line">本場回饋退款狀態：<span class="badge ' + (REFUNDST_BADGE[myRefund.status] || "sand") + '">' + escapeHtml(REFUNDST_LABEL[myRefund.status] || myRefund.status) + "</span>" +
         (myRefund.suggestedAmount ? "（建議退款 " + money(myRefund.suggestedAmount) + "）" : "") + "</div>";
     }
-    const share = u.memberNo ? '<div class="grp-share mt" id="my-invite-code">您的會員編號：<b>' + escapeHtml(u.memberNo) + '</b>（真實姓名：<b>' + escapeHtml(u.realName || u.name || "") + '</b>）。邀請首次參加拾光的新攤友報名同一檔並填寫您的會員編號與真實姓名，新攤友享揪團價 ' + money(groupDaily()) + '／天；雙方錄取、繳費並實際到場確認後，非會員邀請人由主辦方人工退還共同出席日之差額（每場最多退一次），一般會員／VIP 則累積成功人數。' +
-      '<div class="actions mt"><button type="button" class="btn sm primary" data-action="go" data-to="vendor-referrals" id="open-ref-ach-from-reg">查看我的邀請成就</button></div></div>' : "";
+    const shareBtn = '<div class="actions mt"><button type="button" class="btn sm primary" data-action="go" data-to="vendor-referrals" id="open-ref-ach-from-reg">查看我的邀請成就</button></div></div>';
+    const share = asInvitee
+      ? '<div class="grp-share mt" id="my-invite-code">成為首次參加拾光的新攤友報名同一檔並填寫邀請人的會員編號與真實姓名，新攤友享揪團價 ' + money(groupDaily()) + '／天；雙方錄取、繳費並實際到場確認後，非會員邀請人與新攤友在活動結束簽退時退還共同出席日之差額（每場最多退一次），一般會員／VIP 則累積成功人數。' + shareBtn
+      : u.memberNo ? '<div class="grp-share mt" id="my-invite-code">您的會員編號：<b>' + escapeHtml(u.memberNo) + '</b>（真實姓名：<b>' + escapeHtml(u.realName || u.name || "") + '</b>）。邀請首次參加拾光的新攤友報名同一檔並填寫您的會員編號與真實姓名，新攤友享揪團價 ' + money(groupDaily()) + '／天；雙方錄取、繳費並實際到場確認後，非會員邀請人與新攤友在活動結束簽退時退還共同出席日之差額（每場最多退一次），一般會員／VIP 則累積成功人數。' +
+      shareBtn : "";
     if (!body && !share) return "";
     return '<div class="card grp-card" id="group-card"><h3>好友邀請回饋（揪團優惠）</h3>' + body + share + "</div>";
   }
@@ -3157,7 +3198,8 @@ tr.level-at-reg td { color: #5c4e40; }
         const qtyTxt = def && def.qtyType === "qty" ? " × " + line.qty : "";
         const note = line.unpriced ? "（未定價，目前以 0 計）" : "";
         const prefix = line.id === "special" ? "" : "加租";
-        rows.push("<tr><td>" + prefix + escapeHtml(line.label) + qtyTxt + note + "</td><td>" + money(line.amount) + "</td></tr>");
+        const lineLabel = def ? def.label : line.label; // 舊明細存的是舊名稱，顯示時以目前項目名稱為準（桌子→桌子（122*60cm））
+        rows.push("<tr><td>" + prefix + escapeHtml(lineLabel) + qtyTxt + note + "</td><td>" + money(line.amount) + "</td></tr>");
       });
     } else {
       rows.push('<tr class="muted"><td>加租設備</td><td>' + money(0) + "</td></tr>");
@@ -3718,10 +3760,12 @@ tr.level-at-reg td { color: #5c4e40; }
       '<div class="card mt" id="renewal-card"><h3>會員續約</h3>' +
         ((u.level || "nonMember") !== "nonMember" && u.memberEnd ? '<p class="small">送出後會產生續約會員費，請依「會員費」區塊繳費並回報。續約申請核准且會員費已核實後，截止日才會延長一年（尚未到期從原截止日延一年；已到期從核實當天起算一年）。</p>' + renewalHtml(u, false) : '<p class="small mb0">目前不是會員或尚未設定截止日，不需續約。想成為會員請洽主辦方官方 LINE@ ' + escapeHtml(sys().lineId) + "。</p>") +
       "</div>" +
-      '<div class="card mt" id="consent-card"><h3>個資同意書與活動影像</h3>' +
+      '<div class="card mt" id="consent-card"' + (consentLocked(u) ? ' data-locked="1"' : "") + '><h3>個資同意書與活動影像' + (consentLocked(u) ? ' <span class="badge sand" id="consent-locked-badge">已鎖定</span>' : "") + "</h3>" +
         consentSummaryHtml(u) +
-        '<form data-action="save-image-consent" class="mt">' + imageRadioHtml("imagePromo", u.imagePromoConsent || "", "profile") +
-        '<button class="btn sm soft block" type="submit">儲存影像選擇</button><p class="hint">之後可以隨時在這裡更改。</p></form>' +
+        (consentLocked(u)
+          ? '<p class="hint consent-lock-note" id="consent-lock-note">同意書與影像選擇已完成填寫並鎖定，如需更改請洽主辦方官方 LINE@ ' + escapeHtml(sys().lineId) + "。</p>"
+          : '<form data-action="save-image-consent" class="mt" id="image-consent-form">' + imageRadioHtml("imagePromo", u.imagePromoConsent || "", "profile") +
+            '<button class="btn sm soft block" type="submit">儲存影像選擇</button><p class="hint">' + (hasPrivacyConsent(u) ? "送出後即鎖定，之後不能自行更改。" : "之後可以隨時在這裡更改。") + "</p></form>") +
         '<details class="mt"><summary class="small">查看同意書全文</summary>' + docPanelHtml("privacy", true) + "</details>" +
       "</div>" +
       rulesLinkHtml() +
@@ -3902,7 +3946,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<table class="fee-table"><thead><tr><th>會員等級</th><th>單日攤位費</th></tr></thead><tbody>' +
           LEVELS.map((l) => "<tr><td>" + l.label + '</td><td class="price">' + money(daily[l.id]) + "</td></tr>").join("") +
         "</tbody></table>" +
-        '<p class="small mt">預設加租：電力 ' + money(100) + "、桌子 " + money(450) + "／張、椅子 " + money(50) + "／張、傘具 " + money(500) + "、保證金 " + money(500) + "。水預設未定價。</p>" +
+        '<p class="small mt">預設加租：電力 ' + money(100) + "、桌子（122*60cm） " + money(450) + "／張、椅子 " + money(50) + "／張、傘具 " + money(500) + "、保證金 " + money(500) + "。水預設未定價。</p>" +
       "</div>" +
       '<div class="card"><div class="rowh"><h3>好友邀請與退款</h3><button type="button" class="btn sm primary" data-action="go" data-to="admin-referrals" id="home-admin-ref-btn">進入管理</button></div>' +
         '<p class="small mb0">待確認／進行中：' + referralsAll().filter((rf) => ["pending_review", "pending_payment", "pending_attendance", "pending_confirm"].indexOf(rf.status) >= 0).length + " 筆 · 待退款：" + referralRefundsAll().filter((rr) => rr.status === "pending_refund").length + " 筆</p></div>" +
@@ -4170,9 +4214,64 @@ tr.level-at-reg td { color: #5c4e40; }
       '<p class="hint">勾選後，這一檔的報名表會出現「進場汽／機車車牌號碼」必填欄位。</p>' +
       specialFields(sess) +
       priorityFields(sess) +
+      (isNew ? '<div class="announce-opt" id="announce-opt"><label class="enable" id="announce-toggle"><input type="checkbox" name="announceNew" id="s-announceNew"> 建立後同步發布公告並寄信通知所有已核准攤商</label>' +
+        '<p class="hint">預設不勾選，避免建立測試或暫定場次時誤寄給正式攤商；確定開放報名後再勾選，或稍後於「場次設定」手動發布公告。</p></div>' : "") +
       err +
       '<button class="btn primary block mt" type="submit">' + (isNew ? "建立場次" : "儲存場次設定") + "</button>" +
     "</form>";
+  }
+
+  function newSessionNoticeKey(sess) { return "new-sess:" + sess.id; }
+  function newSessionAnnounced(sess) { return (state.notifications || []).some((n) => n.key === newSessionNoticeKey(sess)); }
+  function approvedVendorRecipients() { return recipientsOf({ audience: { kind: "all" } }); }
+  function newSessionAnnounceBody(sess) {
+    const lines = ["新場次「" + sess.title + "」已開放報名，歡迎您踴躍參加！", "", "活動日期：" + formatRange(sess.start, sess.end)];
+    if (sess.place) lines.push("地點：" + sess.place);
+    if (payDeadlineOf(sess)) lines.push("繳費期限：" + ymdText(payDeadlineOf(sess)));
+    lines.push("", "登入拾光舊物市集攤商系統查看報名詳情，並於開放時間內完成報名。");
+    return lines.join("\n");
+  }
+  function newSessionAnnounceCardHtml(sess) {
+    const done = newSessionAnnounced(sess);
+    const n = approvedVendorRecipients().length;
+    return '<div class="card mt" id="session-announce-card"><h3>新場次公告</h3>' +
+      (done
+        ? '<p class="small mb0" id="session-announced">已發布「新場次開放報名」公告並通知所有已核准攤商，不會重複寄送。</p>'
+        : '<p class="hint">發布後，所有已核准攤商（目前 ' + n + ' 位）會在通知中心看到「新場次開放報名：' + escapeHtml(sess.title) + '」，並收到 Email 通知。每個場次只會發送一次。</p>' +
+          '<button type="button" class="btn sm primary" data-action="announce-session" data-id="' + sess.id + '" id="announce-session-btn">發布新場次公告並寄信</button>') +
+    "</div>";
+  }
+  /** 示範模式：建立站內公告並模擬寄信（沿用通知中心與寄送紀錄）。 */
+  function announceNewSessionLocal(sess) {
+    const n = addNotice({ type: "announcement", key: newSessionNoticeKey(sess), title: "新場次開放報名：" + sess.title, body: newSessionAnnounceBody(sess),
+      audience: { kind: "all" }, sessionId: sess.id, createdBy: sys().adminName || "主辦方" });
+    if (!n) return null;
+    return demoDeliver(n, recipientsOf(n), true);
+  }
+  function announceResultText(res) {
+    if (!res) return "這個場次已經發布過新場次公告，不會重複寄送。";
+    return "已發布新場次公告，通知 " + res.recipients + " 位已核准攤商" + (res.email ? "（Email 已寄 " + res.sent + "、排隊 " + res.queued + (res.failed ? "、失敗 " + res.failed : "") + "）" : "");
+  }
+  function announceNewSessionRemote(sess, afterMsg) {
+    return remoteBeforeDelete().then(() => remoteCall({ action: "announceNewSession", token: remote.token, sessionId: sess.id })).then((res) => {
+      if (!res || !res.ok) { toast(afterMsg + "，但公告發送失敗：" + ((res && res.error) || "請稍後再試")); return; }
+      if (res.snapshot) applySnapshot(res.snapshot);
+      toast(afterMsg + "；" + (res.already ? "這個場次已經發布過新場次公告，不會重複寄送。" : announceResultText(res.result)));
+      render();
+    }).catch(() => toast(afterMsg + "，但公告發送失敗：連不到雲端資料庫"));
+  }
+  function handleAnnounceSession(id) {
+    if (!isAdminNow()) return;
+    const sess = sessionById(id);
+    if (!sess) return;
+    if (newSessionAnnounced(sess)) { toast("這個場次已經發布過新場次公告，不會重複寄送。"); return; }
+    const n = approvedVendorRecipients().length;
+    if (!window.confirm("要發布新場次公告並寄信嗎？\n\n場次：" + sess.title + "\n日期：" + formatRange(sess.start, sess.end) + "\n將寄信通知 " + n + " 位已核准攤商。\n\n每個場次只會發送一次。")) return;
+    if (REMOTE) { announceNewSessionRemote(sess, "公告處理完成"); return; }
+    const res = announceNewSessionLocal(sess);
+    persist();
+    toast(announceResultText(res));
+    render();
   }
 
   function viewAdminSessionNew() {
@@ -4196,6 +4295,7 @@ tr.level-at-reg td { color: #5c4e40; }
       '<p class="lead">' + escapeHtml(sess.title) + " · " + formatRange(sess.start, sess.end) + "<br>這裡填的單日價與加租金額，會套用到尚未繳費的報名。降低數量上限時，已超過上限的報名不會被自動改掉。</p>" +
       sessionOverCapWarningHtml(sess) +
       sessionForm(sess) +
+      newSessionAnnounceCardHtml(sess) +
       '<div class="card danger-zone" id="session-danger-zone"><h3>刪除這個場次</h3>' +
         '<p class="hint">刪除後，這個場次和它的所有報名、邀請、退款與相關通知都會一起移除，無法復原。適合用來清除測試場次。</p>' +
         '<button type="button" class="btn sm danger" data-action="delete-session" data-id="' + sess.id + '" data-from="edit">刪除場次</button></div>' +
@@ -4224,13 +4324,14 @@ tr.level-at-reg td { color: #5c4e40; }
 
     const list = rows.map(({ r, u }) => {
       const bd = r.breakdown || {};
-      const extra = (bd.addonLines || []).map((l) => l.label + (l.qty > 1 ? "×" + l.qty : "")).join("、");
+      const extra = (bd.addonLines || []).map((l) => ((addonById(l.id) || l).label) + (l.qty > 1 ? "×" + l.qty : "")).join("、");
       return '<div class="pay-row">' +
         '<div class="who"><b>' + escapeHtml(u.name) + "</b>" +
           '<div class="sub">' + levelLabel(effectiveLevel(u)) + " · " + areaLabel(r.area) + " · " + (bd.dayCount || r.days.length) + " 天" +
             (extra ? " · " + escapeHtml(extra) : "") + "</div>" +
           '<div class="sub raffle-line" data-raffle="' + r.id + '"><b>活動品：</b>' + raffleDisplayHtml(r) + "</div>" +
           regExtrasLinesHtml(sess, r, "sub") +
+          reviewPhotoHtml(u) +
           '<button type="button" class="preview-link" data-action="go" data-to="admin-reg" data-id="' + r.id + '" data-sid="' + sess.id + '">查看／編輯報名</button></div>' +
         '<div class="price">' + money(r.amount) + "<br>" + priceTagHtml(r) + "</div>" +
         '<div class="flow-pick"><label class="mini" for="fl-' + r.id + '">報名狀態</label>' +
@@ -4860,7 +4961,7 @@ tr.level-at-reg td { color: #5c4e40; }
         if (reg.breakdown) reg.breakdown.levelAtReg = reg.levelAtReg;
         addNotice({
           type: "pay-success", title: sess.title + "｜繳費成功",
-          body: "已確認收到您的款項 " + money(reg.amount) + "，報名手續已完成，請安心等候市集行前通知。",
+          body: "已確認收到您的款項 " + money(reg.amount) + "，報名手續已完成，行前通知與場地圖預計於活動當周三或四通知哦。",
           audience: { kind: "user", userId: u.id }, sessionId: sess.id, emailSend: true, autoEmail: true,
         });
       } else if (flow === "rejected") {
@@ -4975,7 +5076,7 @@ tr.level-at-reg td { color: #5c4e40; }
         regReportFormHtml(reg) + "</div>";
     }
     if (f === "paid") {
-      return '<div class="member-status" id="flow-info">🟢 已繳費，活動前 ' + PRE_EVENT_DAYS + " 天會收到市集行前通知。</div>";
+      return '<div class="member-status" id="flow-info">🟢 已繳費，活動當周三或週四會收到市集注意事項與位置圖。</div>';
     }
     const before = (f === "pending" || f === "waitlist")
       ? '<div class="card bank-box pending-pay" id="pay-before-approval"><h3>' + (f === "pending" ? "審核中" : "候補中") + "</h3>" +
@@ -4991,10 +5092,27 @@ tr.level-at-reg td { color: #5c4e40; }
     return before + (msg ? '<div class="member-status" id="flow-info">' + msg + "</div>" : "");
   }
 
+  /** t76u：日期加減「月」，日數超過該月天數時取該月最後一天（例：3/31 往前一個月 → 2/28 或 2/29）。 */
+  function addMonthsYmd(s, n) {
+    const p = String(s || "").split("-").map(Number);
+    if (p.length < 3 || p.some((x) => !Number.isFinite(x))) return "";
+    const total = p[0] * 12 + (p[1] - 1) + n;
+    const y = Math.floor(total / 12), m = (total % 12) + 1;
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const d = Math.min(p[2], last);
+    return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+  /** t76u：續約開放日＝會員截止日前 1 個月；已到期也開放。 */
+  function renewalOpenDate(u) { const end = normYmd(u && u.memberEnd); return end ? addMonthsYmd(end, -1) : ""; }
+  function renewalWindowOpen(u) { const open = renewalOpenDate(u); return !!open && todayTaipei() >= open; }
+
   function renewalHtml(u, compact) {
     if ((u.level || "nonMember") === "nonMember" || !u.memberEnd) return "";
     const pending = (state.renewals || []).find((r) => r.userId === u.id && r.status === "pending");
     if (pending) return '<p class="renew-note" id="renewal-status">續約申請審核中（申請時間 ' + escapeHtml(formatDateTime(pending.requestedAt)) + "）</p>";
+    if (!renewalWindowOpen(u)) {
+      return '<p class="renew-note renew-wait' + (compact ? " compact" : "") + '" id="renewal-wait">續約將於到期前 1 個月開放（' + escapeHtml(ymdText(renewalOpenDate(u))) + " 起），目前無須提前申請。</p>";
+    }
     return '<div class="' + (compact ? "renew-row" : "actions") + '"><button type="button" class="btn sm ' + (compact ? "soft" : "primary") + '" data-action="request-renewal" id="request-renewal">申請續約</button>' +
       (compact ? "" : '<span class="small">核准後截止日延一年。</span>') + "</div>";
   }
@@ -5022,6 +5140,10 @@ tr.level-at-reg td { color: #5c4e40; }
     return t.split("{LINE官方帳號}").join(sys().lineId || "@246hxxgv").split("{聯絡Email}").join(contactEmail());
   }
   function hasPrivacyConsent(u) { return !!(u && u.privacyConsentAt); }
+  /** t76u：個資同意書已同意，且活動影像已選擇同意／不同意 → 同意書完成填寫，鎖定不可更改。 */
+  function imageChoiceDone(u) { return !!u && (u.imagePromoConsent === "agree" || u.imagePromoConsent === "disagree"); }
+  function consentLocked(u) { return hasPrivacyConsent(u) && imageChoiceDone(u); }
+  const CONSENT_LOCKED_MSG = "同意書已完成填寫並鎖定，如需更改請聯繫主辦方。";
   function consentSummaryHtml(u) {
     return '<div class="kv-list consent-summary" id="consent-summary">' +
       '<div class="kv"><span>個資同意書</span><b>' + (hasPrivacyConsent(u) ? "已同意" : "尚未記錄同意") + "</b></div>" +
@@ -5645,7 +5767,58 @@ tr.level-at-reg td { color: #5c4e40; }
   function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return remote.token || ""; } }
   function setToken(t) { remote.token = t || ""; try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 無痕模式 */ } }
 
-  function remoteCall(payload) {
+  /* t76u：雲端請求期間顯示旋轉載入圖示，避免等待時誤觸兩次。背景靜默請求（如 getPhoto 縮圖）不顯示。 */
+  let activeLoadingCount = 0;
+  const QUIET_ACTIONS = ["getPhoto", "ping"];
+  function loadingOverlayEl() {
+    let el = document.getElementById("loading-overlay");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "loading-overlay";
+    el.className = "loading-overlay";
+    el.hidden = true;
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.setAttribute("aria-busy", "false");
+    el.innerHTML = '<div class="loading-card"><span class="loading-ring" aria-hidden="true"></span><span class="loading-text" id="loading-text">處理中，請稍候…</span></div>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function loadingLabel(payload) {
+    const a = payload && payload.action;
+    return a === "bootstrap" || a === "login" ? "載入中，請稍候…" : "處理中，請稍候…";
+  }
+  function loadingStart(payload) {
+    activeLoadingCount += 1;
+    const el = loadingOverlayEl();
+    if (activeLoadingCount === 1) {
+      const t = el.querySelector(".loading-text");
+      if (t) t.textContent = loadingLabel(payload);
+    }
+    el.hidden = false;
+    el.setAttribute("aria-busy", "true");
+    document.documentElement.classList.add("is-loading");
+  }
+  function loadingEnd() {
+    activeLoadingCount = Math.max(0, activeLoadingCount - 1);
+    if (activeLoadingCount > 0) return;
+    const el = document.getElementById("loading-overlay");
+    if (el) { el.hidden = true; el.setAttribute("aria-busy", "false"); }
+    document.documentElement.classList.remove("is-loading");
+  }
+  function isQuietCall(payload, opts) {
+    return !!((opts && opts.quiet) || (payload && QUIET_ACTIONS.indexOf(payload.action) >= 0));
+  }
+
+  function remoteCall(payload, opts) {
+    const quiet = isQuietCall(payload, opts);
+    if (!quiet) loadingStart(payload);
+    let p;
+    try { p = remoteCallRaw(payload); } catch (e) { p = Promise.reject(e); }
+    return Promise.resolve(p).finally(() => { if (!quiet) loadingEnd(); });
+  }
+
+  function remoteCallRaw(payload) {
     if (REMOTE_MODE === "gas") {
       return new Promise((resolve, reject) => {
         google.script.run.withSuccessHandler(resolve).withFailureHandler((e) => reject(new Error((e && e.message) || "連線失敗"))).api(payload);
@@ -6409,10 +6582,24 @@ tr.level-at-reg td { color: #5c4e40; }
       }
       if (action === "create-session") {
         const id = uid("s");
-        state.sessions.push(Object.assign({ id }, parsed));
+        const announce = !!(form.querySelector('[name="announceNew"]') && form.querySelector('[name="announceNew"]').checked);
+        const created = Object.assign({ id }, parsed);
+        delete created.announceNew;
+        state.sessions.push(created);
         persist();
-        toast("已建立場次");
-        go("admin-session", { id });
+        if (!announce) {
+          toast("已建立場次");
+          go("admin-session", { id });
+        } else if (REMOTE) {
+          toast("已建立場次，正在發布公告…");
+          go("admin-session", { id });
+          announceNewSessionRemote(created, "已建立場次");
+        } else {
+          const res = announceNewSessionLocal(created);
+          persist();
+          toast("已建立場次；" + announceResultText(res));
+          go("admin-session", { id });
+        }
       } else {
         const sess = sessionById(form.getAttribute("data-id"));
         if (sess) {
@@ -6675,6 +6862,7 @@ tr.level-at-reg td { color: #5c4e40; }
       const u = currentUser();
       const img = data.imagePromo;
       let err = "";
+      if (consentLocked(u)) { view.error = CONSENT_LOCKED_MSG; render(); return; }
       if (!form.querySelector('[name="privacy"]').checked) err = "請勾選「" + PRIVACY_CHECKBOX_LABEL + "」。";
       else if (img !== "agree" && img !== "disagree") err = "請選擇「同意活動影像用於宣傳」或「不同意活動影像用於宣傳」。";
       if (err) { view.error = err; render(); return; }
@@ -6698,7 +6886,18 @@ tr.level-at-reg td { color: #5c4e40; }
     if (action === "save-image-consent") {
       const u = currentUser();
       const img = data.imagePromo;
+      if (consentLocked(u)) { toast(CONSENT_LOCKED_MSG); render(); return; }
       if (img !== "agree" && img !== "disagree") { toast("請先選擇同意或不同意"); return; }
+      if (REMOTE) {
+        remoteCall({ action: "saveImageConsent", token: remote.token, imagePromo: img }).then((res) => {
+          if (!res || !res.ok) { toast((res && res.error) || "儲存失敗，請稍後再試。"); render(); return; }
+          if (res.snapshot) applySnapshot(res.snapshot);
+          view.flash = "";
+          toast("已儲存： " + imageChoiceLabel(img));
+          render();
+        }).catch(() => toast("連不到雲端資料庫，請稍後再試。"));
+        return;
+      }
       u.imagePromoConsent = img;
       persist();
       view.flash = "";
@@ -7306,6 +7505,8 @@ tr.level-at-reg td { color: #5c4e40; }
       ev.preventDefault();
       const u = currentUser();
       if (!u || (state.renewals || []).some((r) => r.userId === u.id && r.status === "pending")) return;
+      if ((u.level || "nonMember") === "nonMember" || !u.memberEnd) { toast("目前不需要續約。"); return; }
+      if (!renewalWindowOpen(u)) { toast("續約僅於到期前 1 個月內開放（" + ymdText(renewalOpenDate(u)) + " 起）。"); render(); return; }
       const rnNew = { id: uid("rn"), userId: u.id, requestedAt: nowDate().toISOString(), status: "pending", oldEnd: u.memberEnd || "", newEnd: "", reviewedAt: "", reviewer: "" };
       state.renewals.push(rnNew);
       createMemberFee(u.id, "renewal", rnNew.id);
@@ -7357,6 +7558,11 @@ tr.level-at-reg td { color: #5c4e40; }
     if (action === "quick-flow") {
       ev.preventDefault();
       applyFlowChange(el.getAttribute("data-id"), el.getAttribute("data-flow"));
+      return;
+    }
+    if (action === "announce-session") {
+      ev.preventDefault();
+      handleAnnounceSession(el.getAttribute("data-id"));
       return;
     }
     if (action === "delete-vendor") {
