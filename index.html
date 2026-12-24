@@ -1213,6 +1213,22 @@ tr.level-at-reg td { color: #5c4e40; }
 .photo-thumb:has(img:not([src]))::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid var(--sand); border-top-color: var(--brick); animation: sg-spin 0.85s linear infinite; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .photo-thumb:has(img:not([src]))::after { animation-duration: 2.4s; } }
 
+/* t79u：待審核註冊勾選＋批量核准 */
+.review-batch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 4px 0 2px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--sand); }
+.review-batch .btn { margin-left: auto; }
+.review-pick { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px; border-radius: 12px; cursor: pointer; font-size: 13px; color: var(--ink); user-select: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+.review-pick input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--brick); cursor: pointer; flex: none; }
+.review-pick-all { padding-left: 4px; font-weight: 600; }
+.review-row .actions { align-items: center; }
+.review-row .actions .review-pick { margin-right: 6px; border: 1px dashed var(--brown-line); background: #fffdf6; }
+.review-row .actions .review-pick span { color: var(--mute); font-size: 12px; }
+.review-row.is-picked { background: #f7f1e1; border-radius: 14px; box-shadow: inset 0 0 0 1.5px #c9b58f; padding-left: 8px; padding-right: 8px; margin-left: -8px; margin-right: -8px; }
+.review-row.is-picked .actions .review-pick { border-style: solid; background: #fffaf0; }
+@media (max-width: 420px) {
+  .review-batch .btn { flex: 1 1 auto; }
+  .review-row .actions .review-pick { margin-right: 2px; }
+}
+
   </style>
 </head>
 <body>
@@ -5529,21 +5545,66 @@ tr.level-at-reg td { color: #5c4e40; }
     "</div>";
   }
 
+  let batchApprovingSignups = false;
   /* ----- 後台：審核註冊與續約 ----- */
+  function pickedSignupSet(pending) {
+    const ids = new Set((pending || allVendorAccounts().filter((u) => u.status === "pending")).map((u) => u.id));
+    const kept = (Array.isArray(view.pickedSignups) ? view.pickedSignups : []).filter((id) => ids.has(id));
+    view.pickedSignups = kept;
+    return new Set(kept);
+  }
+  /** 勾選變動時只更新工具列文字、按鈕狀態與該列底色，不整頁重繪（保留勾選框焦點）。 */
+  function refreshSignupPickUi() {
+    const pending = allVendorAccounts().filter((u) => u.status === "pending");
+    const picked = pickedSignupSet(pending);
+    const n = pending.filter((u) => picked.has(u.id)).length;
+    const all = document.getElementById("review-pick-all");
+    if (all) {
+      all.checked = pending.length > 0 && n === pending.length;
+      all.indeterminate = n > 0 && n < pending.length;
+    }
+    const lbl = document.querySelector("#review-batch .review-pick-all span");
+    if (lbl) lbl.textContent = "全選（已選 " + n + " / " + pending.length + "）";
+    const btn = document.querySelector('#review-batch [data-action="batch-approve-signups"]');
+    if (btn) { btn.disabled = n === 0; btn.textContent = "批量核准並產生會員編號（" + n + "）"; }
+    document.querySelectorAll("#admin-review .review-row[data-review]").forEach((row) => {
+      const box = row.querySelector("[data-pick-signup]");
+      if (!box) return;
+      const on = picked.has(row.getAttribute("data-review"));
+      box.checked = on;
+      row.classList.toggle("is-picked", on);
+    });
+  }
+  function syncSignupPickAllIndeterminate() {
+    const all = document.getElementById("review-pick-all");
+    if (all) all.indeterminate = all.hasAttribute("data-indeterminate");
+  }
   function adminReviewHtml() {
     const pending = allVendorAccounts().filter((u) => u.status === "pending");
     const renewals = (state.renewals || []).filter((r) => r.status === "pending");
     if (!pending.length && !renewals.length) return "";
-    const p = pending.map((u) =>
-      '<div class="review-row" data-review="' + u.id + '"><div class="who"><b>' + escapeHtml(u.realName || u.name) + ' <span class="badge sand">待審核</span></b>' +
+    // t79u：待審核註冊勾選批量核准。勾選紀錄放在 view.pickedSignups，背景同步重新繪製時保留；已不是待審核的自動移除。
+    const picked = pickedSignupSet(pending);
+    const pickedCount = pending.filter((u) => picked.has(u.id)).length;
+    const allPicked = pending.length > 0 && pickedCount === pending.length;
+    const batchBar = pending.length
+      ? '<div class="review-batch" id="review-batch">' +
+          '<label class="review-pick review-pick-all"><input type="checkbox" id="review-pick-all" data-pick-all-signups="1"' + (allPicked ? " checked" : "") + (pickedCount > 0 && !allPicked ? ' data-indeterminate="1"' : "") + '><span>全選（已選 ' + pickedCount + " / " + pending.length + "）</span></label>" +
+          '<button type="button" class="btn sm primary" data-action="batch-approve-signups"' + (pickedCount ? "" : " disabled") + ">批量核准並產生會員編號（" + pickedCount + "）</button>" +
+        "</div>"
+      : "";
+    const p = pending.map((u) => {
+      const on = picked.has(u.id);
+      return '<div class="review-row' + (on ? " is-picked" : "") + '" data-review="' + u.id + '"><div class="who"><b>' + escapeHtml(u.realName || u.name) + ' <span class="badge sand">待審核</span></b>' +
         '<div class="sub">' + escapeHtml(u.email) + " · " + escapeHtml(u.phone || "") + "</div>" +
         '<div class="sub">居住區：' + escapeHtml(u.district || "—") + " · LINE@：" + escapeHtml(u.lineName || "—") + "</div>" +
         '<div class="sub">賣什麼：' + escapeHtml(u.sellDesc || "—") + "</div>" +
         '<div class="photo-line">擺攤照／物品照：' + photoThumbHtml(u) + "</div>" +
         '<div class="sub">申請時間：' + escapeHtml(formatDateTime(u.appliedAt)) + " · 個資同意：" + (u.privacyConsentAt ? escapeHtml(formatDateTime(u.privacyConsentAt)) + "（版本 " + escapeHtml(u.privacyConsentVersion || "舊版") + "）" : "尚未記錄") + " · 活動影像：" + escapeHtml(u.imagePromoConsent ? imageChoiceLabel(u.imagePromoConsent) : "尚未選擇") + "</div></div>" +
-        '<div class="actions"><button type="button" class="btn sm primary" data-action="approve-signup" data-id="' + u.id + '">核准並產生會員編號</button>' +
-        '<button type="button" class="btn sm danger" data-action="reject-signup" data-id="' + u.id + '">退回</button></div></div>'
-    ).join("");
+        '<div class="actions"><label class="review-pick"><input type="checkbox" data-pick-signup="' + u.id + '" aria-label="勾選 ' + escapeHtml(u.realName || u.name) + ' 的註冊申請"' + (on ? " checked" : "") + '><span aria-hidden="true">勾選</span></label>' +
+        '<button type="button" class="btn sm primary" data-action="approve-signup" data-id="' + u.id + '">核准並產生會員編號</button>' +
+        '<button type="button" class="btn sm danger" data-action="reject-signup" data-id="' + u.id + '">退回</button></div></div>';
+    }).join("");
     const r = renewals.map((x) => {
       const u = userById(x.userId);
       if (!u) return "";
@@ -5557,7 +5618,7 @@ tr.level-at-reg td { color: #5c4e40; }
         '<button type="button" class="btn sm danger" data-action="reject-renewal" data-id="' + x.id + '">退回</button></div></div>';
     }).join("");
     return '<div class="card review-card" id="admin-review">' +
-      (p ? "<h3>待審核註冊 " + pending.length + "</h3>" + p : "") +
+      (p ? "<h3>待審核註冊 " + pending.length + "</h3>" + batchBar + p : "") +
       (r ? '<h3 class="' + (p ? "mt" : "") + '">續約申請 ' + renewals.length + "</h3>" + r : "") +
     "</div>";
   }
@@ -6272,6 +6333,7 @@ tr.level-at-reg td { color: #5c4e40; }
     };
     const fn = map[view.name] || (user && user.role === "admin" ? viewAdminHome : user ? viewVendorHome : viewLogin);
     setAppHtml(fn());
+    syncSignupPickAllIndeterminate();
     if (document.getElementById("reg-form")) {
       const slot = document.getElementById("addon-slot");
       const form = document.getElementById("reg-form");
@@ -7574,6 +7636,46 @@ tr.level-at-reg td { color: #5c4e40; }
       render();
       return;
     }
+    if (action === "batch-approve-signups") {
+      ev.preventDefault();
+      const me = currentUser();
+      if (!me || me.role !== "admin" || batchApprovingSignups) return;
+      const pending = allVendorAccounts().filter((u) => u.status === "pending");
+      const picked = pickedSignupSet(pending);
+      const targets = pending.filter((u) => picked.has(u.id));
+      if (!targets.length) { refreshSignupPickUi(); return; }
+      const n = targets.length;
+      const msg = "確定要批量核准這 " + n + " 筆註冊申請嗎？\n系統將依序產生會員編號" +
+        (REMOTE ? "，並為每位攤商建立「帳號審核通過通知」。若有開啟審核通過 Email，會寄信給攤商；今日寄信額度不足時，通知信會先排隊，之後由排程寄出。" : "，並為每位攤商建立「註冊審核通過」通知。");
+      batchApprovingSignups = true;
+      let yes = false;
+      try { yes = window.confirm(msg); } finally { if (!yes) batchApprovingSignups = false; }
+      if (!yes) return;
+      try {
+        const nos = [];
+        targets.forEach((u) => {
+          if (u.status !== "pending") return;
+          const before = { status: u.status, level: u.level };
+          u.reviewedAt = nowDate().toISOString();
+          u.reviewer = sys().adminName;
+          u.status = "approved";
+          if (!u.memberNo) u.memberNo = nextMemberNo();
+          memberFeeAfterUserChange(before, u);
+          // 雲端模式由後端 Code.gs 在同步時建立「帳號審核通過通知」，前端不再另外建立，避免重複通知。
+          if (!REMOTE) addNotice({ type: "announcement", title: "註冊審核通過", body: "歡迎加入拾光舊物市集！您的會員編號是 " + u.memberNo + "。可以到「我的資料」補上攤位名稱。", audience: { kind: "user", userId: u.id }, createdBy: sys().adminName });
+          nos.push(u.memberNo);
+        });
+        view.pickedSignups = [];
+        if (nos.length) {
+          persist();
+          toast("已核准 " + nos.length + " 筆註冊（" + (nos.length === 1 ? nos[0] : nos[0] + " ～ " + nos[nos.length - 1]) + "）");
+        }
+        render();
+      } finally {
+        batchApprovingSignups = false;
+      }
+      return;
+    }
     if (action === "approve-signup" || action === "reject-signup") {
       ev.preventDefault();
       const u = userById(el.getAttribute("data-id"));
@@ -7703,6 +7805,19 @@ tr.level-at-reg td { color: #5c4e40; }
 
   $app.addEventListener("change", (ev) => {
     const t = ev.target;
+    if (t && t.hasAttribute && (t.hasAttribute("data-pick-signup") || t.hasAttribute("data-pick-all-signups"))) {
+      const pending = allVendorAccounts().filter((u) => u.status === "pending");
+      const picked = pickedSignupSet(pending);
+      if (t.hasAttribute("data-pick-all-signups")) {
+        view.pickedSignups = t.checked ? pending.map((u) => u.id) : [];
+      } else {
+        const id = t.getAttribute("data-pick-signup");
+        if (pending.some((u) => u.id === id)) { if (t.checked) picked.add(id); else picked.delete(id); }
+        view.pickedSignups = pending.filter((u) => picked.has(u.id)).map((u) => u.id);
+      }
+      refreshSignupPickUi();
+      return;
+    }
     if (t.hasAttribute && t.hasAttribute("data-photo-input")) {
       const which = t.getAttribute("data-photo-input");
       const errEl = document.getElementById(which === "signup" ? "su-photo-error" : "profile-photo-error");
